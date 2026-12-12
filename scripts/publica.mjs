@@ -11,9 +11,9 @@ function run(cmd) {
   return execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 }
 
-// `vercel deploy` scrie adresa publicării pe ieșire; mesajele de progres merg pe stderr.
+// `vercel deploy` scrie pe ieșire un JSON care se încheie cu adresa publicării; progresul merge pe stderr.
 function deploy(flags) {
-  const url = run(`vercel deploy ${flags}`).match(/https:\/\/\S+/g)?.pop();
+  const url = run(`vercel deploy ${flags}`).match(/https:\/\/[\w.-]+\.vercel\.app/g)?.pop();
   if (!url) throw new Error('vercel deploy nu a dat nicio adresă.');
   return url;
 }

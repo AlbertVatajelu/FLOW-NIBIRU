@@ -31,7 +31,7 @@ Starea și sarcinile (importate):
 ## Cum vrea utilizatorul să se lucreze
 
 - Răspunsuri în română. Când cere doar răspunsuri, nu se execută nimic.
-- Commit, push și publicare doar la cerere. Depozitul: GitHub privat `raresdumitru05-bit/flow-nibiru`, ramura `main`.
+- Commit și push doar la cerere. Depozitul: GitHub privat `raresdumitru05-bit/flow-nibiru`. **Un push pe `main` publică automat în producție pe Vercel.**
 - Nu se descarcă nimic și nu se adaugă dependențe fără acord.
 - Au nevoie de acordul lui: cheia `ANTHROPIC_API_KEY` (o pune el în `.env`), `cloudflared`, publicarea pe Vercel, browserul Remotion.
 - Nu se deschid foldere din afara proiectului, cu excepția arhivei. Fișierele cu secrete (`.env`, `.env.local`) nu se ating.
@@ -62,8 +62,10 @@ Starea și sarcinile (importate):
 ## Publicarea pe Vercel (doar la cererea utilizatorului)
 
 - Proiectul „flow-nibiru”, legat în `.vercel/`; Vercel CLI conectat la contul utilizatorului. Comanda de build e în `vercel.json` (se citește de acolo); ultimul ei pas scrie `.vercel/output` (Build Output API: paginile, funcția `api/live` într-un singur fișier, rutele).
-- Procedura: `npm run publica` (`scripts/publica.mjs`). Face `vercel deploy --yes` (adresa de probă), verifică `/`, `/p`, `/live` și `/api/sim` cu `vercel curl`, apoi `vercel deploy --prod --yes` și verifică https://flow-nibiru.vercel.app. Se oprește la prima eroare.
-  - Build-ul se face la Vercel (~3 min pe publicare, deci ~6 min în total). Fără build local și fără modificări în surse pentru o simplă publicare. La final se dă linkul.
+- Vercel e legat de GitHub (ramura de producție `main`, legată de utilizator). Procedura: commit și push pe `main`; Vercel construiește (~3 min), apoi se verifică https://flow-nibiru.vercel.app (`/`, `/p`, `/live`, `/api/sim` răspund 200) și se dă linkul. Celelalte ramuri primesc adrese de probă.
+  - Fără build local și fără modificări în surse pentru o simplă publicare.
+  - „Redeploy” din panou reconstruiește sursa acelei publicări, nu ce e pe GitHub.
+  - `npm run publica` (`scripts/publica.mjs`) publică din CLI, fără git: adresa de probă, verificarea cu `vercel curl`, apoi producția (~6 min).
 - O singură adresă: `/` HUD-ul, `/live` operatorul, `/p` telefonul, `/api/sim*` fișierele calculate la build, restul `/api/*` funcția (Frankfurt, fra1).
 - Starea demo-ului: Redis Upstash (Frankfurt), prin Vercel Marketplace, variabilele `KV_REST_API_URL` și `KV_REST_API_TOKEN`.
   - Proba și principala folosesc **aceeași** cheie, `flow:live`. După probe se șterge (`DEL flow:live`), ca demo-ul să pornească fără participanți de test.
