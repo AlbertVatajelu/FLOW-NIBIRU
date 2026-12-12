@@ -974,6 +974,20 @@ const SUGGESTION_MODES: { text: string; sameCategory: boolean; sameCategoryBonus
   },
 ];
 
+// Logica FLOW dintr-o apăsare: kitul (toate regulile noi oprite, implicit) sau configurația finală din laborator
+// (01 + 07 + 08 + 09), verificată pe vectori în server/daysim-logica.test.ts.
+type LogicKeys = 'sameCategory' | 'sameCategoryBonus' | 'venueWaitFilter' | 'redirectFixes' | 'targetAvoidForecast';
+const LOGIC_PRESETS: { text: string; config: Pick<SimConfig, LogicKeys> }[] = [
+  {
+    text: 'ca în kit',
+    config: { sameCategory: true, sameCategoryBonus: null, venueWaitFilter: null, redirectFixes: false, targetAvoidForecast: false },
+  },
+  {
+    text: 'configurația finală din laborator (recomandat)',
+    config: { sameCategory: true, sameCategoryBonus: 2, venueWaitFilter: 0.5, redirectFixes: true, targetAvoidForecast: true },
+  },
+];
+
 function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolean; onRun: (c: SimConfig) => void }) {
   const [c, setC] = useState<SimConfig>(initial);
   const set = <K extends keyof SimConfig>(k: K, v: SimConfig[K]) => setC((o) => ({ ...o, [k]: v }));
@@ -1071,6 +1085,25 @@ function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolea
           ['reducere', `reducere de ${pct(c.discount)}`],
           ['jackpot', 'Jackpot: premiu de la sponsor'],
         ])}
+        <div className="pick-area">
+          <span>Logica FLOW</span>
+          <div className="pick" role="group" aria-label="Logica FLOW">
+            {LOGIC_PRESETS.map((p) => {
+              const on = (Object.keys(p.config) as (keyof typeof p.config)[]).every((k) => c[k] === p.config[k]);
+              return (
+                <button
+                  key={p.text}
+                  type="button"
+                  className={on ? 'active' : undefined}
+                  aria-pressed={on}
+                  onClick={() => setC((o) => ({ ...o, ...p.config }))}
+                >
+                  {p.text}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="pick-area">
           <span>Sugestiile FLOW propun</span>
           <div className="pick" role="group" aria-label="Ce propun sugestiile">
