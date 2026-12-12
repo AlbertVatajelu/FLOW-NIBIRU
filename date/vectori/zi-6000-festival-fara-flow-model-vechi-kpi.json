@@ -1,0 +1,239 @@
+{
+ "comutatoare": {
+  "REALISM": false,
+  "STYLES": false
+ },
+ "setari": {
+  "people": 6000,
+  "adoption": 0.4,
+  "discount": 0.15,
+  "dealUplift": 1.25,
+  "hysteresis": 0,
+  "operatorDelayMin": 5,
+  "seed": 2027,
+  "runs": 5,
+  "mix": [
+   0.25,
+   0.2,
+   0.18,
+   0.12,
+   0.1,
+   0.15
+  ],
+  "estimator": "senzori",
+  "sensorNoise": 1,
+  "followRate": 0.25,
+  "redirectTarget": 85,
+  "exitShare": 0.6,
+  "exitLaneM": 4,
+  "stayAccept": 0.3,
+  "offers": "reducere",
+  "jackpotUplift": 1.15,
+  "prizeCost": 5,
+  "prizesPerDay": 20000,
+  "penalizeBusy": false,
+  "sameCategory": true
+ },
+ "kpi": {
+  "peakPresent": 4671,
+  "revenue": 689326,
+  "gross": 689326,
+  "transactions": 19009,
+  "lostSales": 0,
+  "lostValue": 0,
+  "wastedTrips": 0,
+  "crowdedPersonMin": 0,
+  "crossings": 0,
+  "avgWalkM": 1037,
+  "dealsRedeemed": 0,
+  "discountCost": 0,
+  "prizes": 0,
+  "prizeCost": 0,
+  "alerts": 0
+ },
+ "areas": [
+  {
+   "id": "gate_nv",
+   "name": "Acces rapid nord-vest",
+   "cap": 2500,
+   "peak": 3,
+   "peakAt": "18:55",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "beraria",
+   "name": "Berăria NIBIRU",
+   "cap": 3000,
+   "peak": 7,
+   "peakAt": "23:10",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "distractii",
+   "name": "Parc de distracții",
+   "cap": 4500,
+   "peak": 3,
+   "peakAt": "19:20",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "food_nord",
+   "name": "Food Corner nord",
+   "cap": 8000,
+   "peak": 5,
+   "peakAt": "21:35",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "sport",
+   "name": "Sport și parteneri",
+   "cap": 9000,
+   "peak": 5,
+   "peakAt": "20:35",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "center",
+   "name": "Central Stage",
+   "cap": 10000,
+   "peak": 11,
+   "peakAt": "22:55",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "food_central",
+   "name": "Food Corner și Fashion Street",
+   "cap": 17000,
+   "peak": 6,
+   "peakAt": "21:05",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "lidl",
+   "name": "Magazin Lidl",
+   "cap": 1500,
+   "peak": 0,
+   "peakAt": "23:55",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "parc",
+   "name": "Muzeul Planetelor",
+   "cap": 14000,
+   "peak": 3,
+   "peakAt": "20:50",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "piateta",
+   "name": "Piațeta și Space Theatre",
+   "cap": 8000,
+   "peak": 5,
+   "peakAt": "21:15",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "prom_est",
+   "name": "Promenada est",
+   "cap": 9500,
+   "peak": 6,
+   "peakAt": "20:55",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "arena",
+   "name": "NIBIRU Arena",
+   "cap": 26000,
+   "peak": 5,
+   "peakAt": "21:30",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "hype",
+   "name": "Hype Play",
+   "cap": 4000,
+   "peak": 3,
+   "peakAt": "19:20",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "gate_se",
+   "name": "Acces rapid sud-est",
+   "cap": 2500,
+   "peak": 3,
+   "peakAt": "17:45",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  }
+ ],
+ "byPersona": [
+  {
+   "id": "concert",
+   "name": "Fan de concerte",
+   "people": 1564,
+   "revenue": 113228,
+   "avgSpend": 72
+  },
+  {
+   "id": "party",
+   "name": "Petrecăreț",
+   "people": 1210,
+   "revenue": 117480,
+   "avgSpend": 97
+  },
+  {
+   "id": "family",
+   "name": "Familie",
+   "people": 1063,
+   "revenue": 130685,
+   "avgSpend": 123
+  },
+  {
+   "id": "foodie",
+   "name": "Gurmand",
+   "people": 675,
+   "revenue": 112743,
+   "avgSpend": 167
+  },
+  {
+   "id": "shopper",
+   "name": "Shopper",
+   "people": 556,
+   "revenue": 109862,
+   "avgSpend": 198
+  },
+  {
+   "id": "explorer",
+   "name": "Explorator",
+   "people": 932,
+   "revenue": 105329,
+   "avgSpend": 113
+  }
+ ],
+ "exit": {
+  "capPerMin": 328,
+  "peakQueue": 0,
+  "peakWaitMin": 0,
+  "queuePersonMin": 0,
+  "clearedAt": "03:10",
+  "stay": {
+   "offered": 0,
+   "accepted": 0,
+   "revenue": 0
+  }
+ },
+ "alerte": []
+}

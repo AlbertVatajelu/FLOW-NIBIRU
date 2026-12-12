@@ -1,0 +1,13 @@
+{
+ "nota": "Transformarea din unitățile hărții (2000 × 1050, y în jos) în metri față de 43.9643 N, 28.6431 E (x spre est, y spre nord). Potrivită pe 8.12.2026 prin cele mai mici pătrate, pe 85 de locuri cu poziția reală cunoscută: scara 0,503 m pe unitate, rotația −19,5°, eroarea mediană 6 m.",
+ "origine": [
+  43.9643,
+  28.6431
+ ],
+ "a": 0.47069564879320913,
+ "b": -0.1930323432789424,
+ "c": -476.66734764164295,
+ "d": -0.16631357649528114,
+ "e": -0.46954517174991034,
+ "f": 520.1078625044923
+}

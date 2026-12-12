@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+tools/
+.cache/
+.env
+.env.*
+!.env.example

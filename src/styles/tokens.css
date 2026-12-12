@@ -1,0 +1,71 @@
+/* Tokens (11 §1) și fonturile (11 §2). Nu există tokens pentru spațieri, umbre sau z-index. */
+
+/* Display Fallback (11 §2): Arial Bold e de ~1,47 ori mai lat decât Barlow Condensed; 1 / 1,47 ≈ 0,68. */
+@font-face {
+  font-family: 'Display Fallback';
+  src:
+    local('Arial Bold'),
+    local('Arial-BoldMT'),
+    local('HelveticaNeue-Bold'),
+    local('Helvetica Neue Bold'),
+    local('Roboto Bold'),
+    local('Roboto-Bold');
+  font-weight: 700;
+  size-adjust: 68%;
+}
+
+:root {
+  /* 11 §1.1 Culori. O culoare, un singur rol. */
+  --bg: #000;
+  --surface: #111;
+  --surface-2: #1c1c1c;
+  --sunken: #0a0a0a;
+  --line-strong: #6b6b6b;
+  --line: rgba(255, 255, 255, 0.14);
+  --text: #fff;
+  --muted: #adadad;
+  --pink: #ffa0d1;
+  --flow: #bce7ff;
+  --purple: #c1a5fc;
+  --pink-line: #ff93d9;
+  --gold: #ddbb63;
+  --liber: #74ca3b;
+  --ok: #74ca3b;
+  --aglomerat: #f5b83d;
+  --foarte: #ff6a6a;
+
+  /* 11 §1.3 Raze */
+  --radius: 24px;
+  --radius-sm: 14px;
+
+  /* 11 §1.6 Mișcare: cele două curbe NIBIRU */
+  --ease: cubic-bezier(0.25, 1, 0.5, 1); /* apăsări și treceri mici (culori, fundaluri) */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* intrări, linia, fișa, pastila tabului */
+  --t-press: 140ms; /* apăsare */
+  --t-state: 320ms; /* schimbare de stare a unui control */
+  --t-reveal: 720ms; /* apariția la derulare și a titlului din Acasă */
+  /* Starea zonelor, alertele și «Urgență» nu se animă niciodată. */
+
+  /* 11 §1.7 Fonturi. În CSS doar greutățile 400 și 700: la 800, Windows trece pe Arial Black. */
+  --font: 'Geist Variable', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  --display: 'Barlow Condensed', 'Display Fallback', var(--font);
+  --ds: 1.3;
+  --marker: 'Permanent Marker', 'Segoe Print', 'Bradley Hand', 'Marker Felt', cursive;
+
+  /* 11 §1.8 Granulația (SVG generat, puterea e doar în rândul de alfa al matricei) și lumina chenarelor */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.5' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.6 0 0 0 -0.27'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.5' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.42 0 0 0 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --card-light: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.008) 60%);
+
+  /* 11 §1.9 Ținta de atingere */
+  --tap: 48px;
+}
+
+/* Pe un laptop fiecare punct se vede separat, „ca purici de televizor”; pe telefon punctele se topesc.
+   De aceea, pe ecranele cu pixeli mari alfa e înmulțită cu 0,45 (11 §1.8). */
+@media (max-resolution: 1.74dppx) {
+  :root {
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.5' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.27 0 0 0 -0.1215'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --grain-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.5' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.189 0 0 0 -0.09'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}

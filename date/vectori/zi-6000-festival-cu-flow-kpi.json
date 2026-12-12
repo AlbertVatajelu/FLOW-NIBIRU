@@ -1,0 +1,448 @@
+{
+ "comutatoare": {
+  "REALISM": true,
+  "STYLES": true
+ },
+ "setari": {
+  "people": 6000,
+  "adoption": 0.4,
+  "discount": 0.15,
+  "dealUplift": 1.25,
+  "hysteresis": 0,
+  "operatorDelayMin": 5,
+  "seed": 2027,
+  "runs": 5,
+  "mix": [
+   0.25,
+   0.2,
+   0.18,
+   0.12,
+   0.1,
+   0.15
+  ],
+  "estimator": "senzori",
+  "sensorNoise": 1,
+  "followRate": 0.25,
+  "redirectTarget": 85,
+  "exitShare": 0.6,
+  "exitLaneM": 4,
+  "stayAccept": 0.3,
+  "offers": "reducere",
+  "jackpotUplift": 1.15,
+  "prizeCost": 5,
+  "prizesPerDay": 20000,
+  "penalizeBusy": false,
+  "sameCategory": true
+ },
+ "kpi": {
+  "peakPresent": 4671,
+  "revenue": 668828,
+  "gross": 711265,
+  "transactions": 19131,
+  "lostSales": 0,
+  "lostValue": 0,
+  "wastedTrips": 0,
+  "crowdedPersonMin": 0,
+  "crossings": 0,
+  "avgWalkM": 1245,
+  "dealsRedeemed": 6892,
+  "discountCost": 42438,
+  "prizes": 0,
+  "prizeCost": 0,
+  "alerts": 0
+ },
+ "areas": [
+  {
+   "id": "gate_nv",
+   "name": "Acces rapid nord-vest",
+   "cap": 2545,
+   "peak": 3,
+   "peakAt": "18:55",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "beraria",
+   "name": "Berăria NIBIRU",
+   "cap": 4196,
+   "peak": 5,
+   "peakAt": "23:05",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "distractii",
+   "name": "Parc de distracții",
+   "cap": 6470,
+   "peak": 2,
+   "peakAt": "19:30",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "food_nord",
+   "name": "Food Corner nord",
+   "cap": 6476,
+   "peak": 6,
+   "peakAt": "21:25",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "sport",
+   "name": "Sport și parteneri",
+   "cap": 7787,
+   "peak": 5,
+   "peakAt": "21:00",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "center",
+   "name": "Central Stage",
+   "cap": 15826,
+   "peak": 7,
+   "peakAt": "22:55",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "food_central",
+   "name": "Food Corner și Fashion Street",
+   "cap": 8404,
+   "peak": 15,
+   "peakAt": "20:40",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "lidl",
+   "name": "Magazin Lidl",
+   "cap": 2564,
+   "peak": 0,
+   "peakAt": "19:35",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "parc",
+   "name": "Muzeul Planetelor",
+   "cap": 27720,
+   "peak": 1,
+   "peakAt": "20:35",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "piateta",
+   "name": "Piațeta și Space Theatre",
+   "cap": 9148,
+   "peak": 4,
+   "peakAt": "21:10",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "prom_est",
+   "name": "Promenada est",
+   "cap": 10187,
+   "peak": 6,
+   "peakAt": "21:00",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "arena",
+   "name": "NIBIRU Arena",
+   "cap": 24494,
+   "peak": 5,
+   "peakAt": "21:30",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "hype",
+   "name": "Hype Play",
+   "cap": 7182,
+   "peak": 1,
+   "peakAt": "19:35",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  },
+  {
+   "id": "gate_se",
+   "name": "Acces rapid sud-est",
+   "cap": 4190,
+   "peak": 2,
+   "peakAt": "17:45",
+   "minAglomerat": 0,
+   "minFoarte": 0
+  }
+ ],
+ "byPersona": [
+  {
+   "id": "concert",
+   "name": "Fan de concerte",
+   "people": 1564,
+   "revenue": 109735,
+   "avgSpend": 70
+  },
+  {
+   "id": "party",
+   "name": "Petrecăreț",
+   "people": 1210,
+   "revenue": 109733,
+   "avgSpend": 91
+  },
+  {
+   "id": "family",
+   "name": "Familie",
+   "people": 1063,
+   "revenue": 127112,
+   "avgSpend": 120
+  },
+  {
+   "id": "foodie",
+   "name": "Gurmand",
+   "people": 675,
+   "revenue": 108113,
+   "avgSpend": 160
+  },
+  {
+   "id": "shopper",
+   "name": "Shopper",
+   "people": 556,
+   "revenue": 108995,
+   "avgSpend": 196
+  },
+  {
+   "id": "explorer",
+   "name": "Explorator",
+   "people": 932,
+   "revenue": 105139,
+   "avgSpend": 113
+  }
+ ],
+ "byStyle": [
+  {
+   "id": "fan",
+   "name": "Fanul headlinerului",
+   "people": 686,
+   "avgSpend": 105,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "grabit",
+   "name": "Grăbitul",
+   "people": 608,
+   "avgSpend": 122,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "econom",
+   "name": "Economul",
+   "people": 601,
+   "avgSpend": 73,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "apropiere",
+   "name": "Preferă apropierea",
+   "people": 616,
+   "avgSpend": 118,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "aglomeratie",
+   "name": "Evită aglomerația",
+   "people": 562,
+   "avgSpend": 117,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "grup",
+   "name": "Ține grupul împreună",
+   "people": 581,
+   "avgSpend": 117,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "obisnuit",
+   "name": "Obișnuitul locului",
+   "people": 580,
+   "avgSpend": 119,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "produs",
+   "name": "Vrea un produs precis",
+   "people": 596,
+   "avgSpend": 116,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "explorator",
+   "name": "Exploratorul",
+   "people": 581,
+   "avgSpend": 117,
+   "balked": 0,
+   "avgWaitMin": 0
+  },
+  {
+   "id": "spontan",
+   "name": "Spontanul",
+   "people": 589,
+   "avgSpend": 113,
+   "balked": 0,
+   "avgWaitMin": 0
+  }
+ ],
+ "exit": {
+  "capPerMin": 328,
+  "peakQueue": 0,
+  "peakWaitMin": 0,
+  "queuePersonMin": 0,
+  "clearedAt": "03:10",
+  "stay": {
+   "offered": 0,
+   "accepted": 0,
+   "revenue": 0
+  }
+ },
+ "dosing": {
+  "needed": 0,
+  "reached": 0,
+  "capped": 0,
+  "notified": 0,
+  "followers": 0,
+  "moved": 0,
+  "pushRevenue": 0
+ },
+ "precizie": {
+  "mape": 3.1,
+  "coverage": 91.7,
+  "falseAlerts": 0,
+  "missedAlerts": 0,
+  "truthAlerts": 0
+ },
+ "alerte": [],
+ "realism": {
+  "entry": {
+   "lanesPerGate": 20,
+   "perStep": 1000,
+   "entered": 6000,
+   "neverIn": 0,
+   "avgWaitMin": 0,
+   "maxWaitMin": 0,
+   "peakQueue": 0,
+   "fullMin": 0
+  },
+  "venues": {
+   "joined": 19131,
+   "balked": 0,
+   "avgWaitMin": 0,
+   "queuePersonMin": 0
+  },
+  "toilets": {
+   "units": 56,
+   "trips": 5537,
+   "avgWaitMin": 0.6,
+   "maxWaitMin": 8,
+   "peakQueue": 149
+  },
+  "density": [
+   {
+    "id": "gate_nv",
+    "usableM2": 2545,
+    "peakPerM2": 0.03,
+    "minCritic": 0
+   },
+   {
+    "id": "beraria",
+    "usableM2": 4196,
+    "peakPerM2": 0.05,
+    "minCritic": 0
+   },
+   {
+    "id": "distractii",
+    "usableM2": 6470,
+    "peakPerM2": 0.02,
+    "minCritic": 0
+   },
+   {
+    "id": "food_nord",
+    "usableM2": 6476,
+    "peakPerM2": 0.06,
+    "minCritic": 0
+   },
+   {
+    "id": "sport",
+    "usableM2": 7787,
+    "peakPerM2": 0.05,
+    "minCritic": 0
+   },
+   {
+    "id": "center",
+    "usableM2": 7913,
+    "peakPerM2": 0.14,
+    "minCritic": 0
+   },
+   {
+    "id": "food_central",
+    "usableM2": 8404,
+    "peakPerM2": 0.15,
+    "minCritic": 0
+   },
+   {
+    "id": "lidl",
+    "usableM2": 2564,
+    "peakPerM2": 0,
+    "minCritic": 0
+   },
+   {
+    "id": "parc",
+    "usableM2": 55440,
+    "peakPerM2": 0.01,
+    "minCritic": 0
+   },
+   {
+    "id": "piateta",
+    "usableM2": 9148,
+    "peakPerM2": 0.04,
+    "minCritic": 0
+   },
+   {
+    "id": "prom_est",
+    "usableM2": 10187,
+    "peakPerM2": 0.06,
+    "minCritic": 0
+   },
+   {
+    "id": "arena",
+    "usableM2": 12247,
+    "peakPerM2": 0.1,
+    "minCritic": 0
+   },
+   {
+    "id": "hype",
+    "usableM2": 7182,
+    "peakPerM2": 0.01,
+    "minCritic": 0
+   },
+   {
+    "id": "gate_se",
+    "usableM2": 4190,
+    "peakPerM2": 0.02,
+    "minCritic": 0
+   }
+  ]
+ }
+}

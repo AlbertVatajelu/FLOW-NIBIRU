@@ -1,0 +1,3 @@
+{
+  "buildCommand": "cross-env VITE_PAUSE_HIDDEN=1 vite build && tsx scripts/sim-static.mts && node scripts/vercel-output.mjs"
+}

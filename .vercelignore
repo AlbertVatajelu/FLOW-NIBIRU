@@ -1,0 +1,9 @@
+.env
+.env.local
+dist
+tools/
+.cache/
+.agents/
+.claude/
+capturi-noi/
+/*.md

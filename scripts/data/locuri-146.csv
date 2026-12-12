@@ -1,0 +1,147 @@
+id;nume;categorie;x;y;zona_index;zona_id
+0;NIBIRU Arena;scena;1346.3542;843.75;11;arena
+1;NIBIRU Central Stage;scena;1670.8333;355.7292;5;center
+2;Berăria NIBIRU by Ursus;scena;922.9167;381.25;1;beraria
+3;The Fool Stand-up Comedy;experienta;1531.7708;678.125;9;piateta
+4;Hype Play;experienta;1581.7708;733.3333;12;hype
+5;Parc de distracții;experienta;1078.125;287.5;2;distractii
+6;Muzeul Planetelor;experienta;1166.1458;702.6042;8;parc
+7;Roata Panoramică;experienta;1047.3958;464.5833;4;sport
+8;NIBIRU Space Theatre;experienta;1494.7917;560.9375;9;piateta
+9;Tiroliana Lidl;experienta;1232.8125;607.8125;8;parc
+10;Internet Cafe: Aryo Gaming / No Name Lounge;experienta;1580.7292;544.7917;10;prom_est
+11;Expo Reptile;experienta;1030.2083;573.9583;8;parc
+12;Soundwaves Tattoo;experienta;1615.1042;564.5833;10;prom_est
+13;Codițe Afro by Nazra;experienta;1451.5625;507.2917;6;food_central
+14;Teren de basket by BT;sport;1204.1667;428.6458;4;sport
+15;Terenuri de padel by Lidl;sport;1257.2917;432.2917;4;sport
+16;Roller Rink by Energy Games;sport;910.4167;528.6458;8;parc
+17;Eclipse Music Spot;music;1376.5625;471.3542;6;food_central
+18;Domeniile Mitroi;music;1170.8333;321.875;3;food_nord
+19;The Bus;music;1093.75;526.0417;8;parc
+20;Piațeta NIBIRU;music;1459.375;588.5417;9;piateta
+21;American Ice Cream;food;1108.3333;393.75;4;sport
+22;Eat Here Donuts;food;1121.875;393.75;4;sport
+23;Famous Waffles;food;1136.4583;388.0208;4;sport
+24;Pizza Vibe;food;1225;317.7083;3;food_nord
+25;Nikos Greek Taverna;food;1247.3958;317.7083;3;food_nord
+26;Burgr Factory;food;1273.9583;317.7083;3;food_nord
+27;August Rumenit;food;1326.0417;317.7083;3;food_nord
+28;Splendid Chicken;food;1350.5208;317.7083;3;food_nord
+29;Cartofisserie;food;1376.0417;317.7083;3;food_nord
+30;La Mici;food;1401.0417;317.7083;3;food_nord
+31;Treevi & Bao House;food;1434.375;317.7083;3;food_nord
+32;The Food Story;food;1461.9792;317.7083;3;food_nord
+33;Sea You Noodles;food;1488.0208;317.7083;3;food_nord
+34;Dominos;food;1241.6667;392.1875;4;sport
+35;Trenta Pizza;food;1316.6667;381.7708;4;sport
+36;Shaormeria Băneasa;food;1349.4792;389.5833;6;food_central
+37;Pizza Mafia;food;1254.1667;464.5833;4;sport
+38;Burgerini;food;1389.0625;441.6667;6;food_central
+39;Dabo;food;1406.7708;436.4583;6;food_central
+40;KFC;food;1426.0417;450;6;food_central
+41;Taco Bell;food;1458.3333;446.3542;6;food_central
+42;Cannoleria;food;1504.1667;427.0833;6;food_central
+43;Macaroni;food;1516.6667;436.4583;6;food_central
+44;Reina;food;1538.5417;440.625;6;food_central
+45;Bulevard Doner;food;1542.1875;460.9375;6;food_central
+46;Texas BBQ;food;1560.9375;464.5833;6;food_central
+47;Meat Inc;food;1580.2083;502.6042;10;prom_est
+48;Panadrino;food;1592.1875;513.0208;10;prom_est
+49;Vafe Obraznice;food;1560.9375;529.1667;10;prom_est
+50;Pure Vibe;food;1576.0417;525.5208;10;prom_est
+51;Pokka Churros;food;1604.6875;525.5208;10;prom_est
+52;Buzz Over;food;1581.7708;569.2708;10;prom_est
+53;Ruby;food;1581.7708;582.2917;10;prom_est
+54;Kranz;food;1593.2292;559.8958;10;prom_est
+55;Lotto;food;1609.375;579.1667;10;prom_est
+56;Dooz;food;1597.3958;610.4167;10;prom_est
+57;Vitium Burgers;food;1565.1042;615.1042;10;prom_est
+58;Boutique Sweet;food;1546.875;623.9583;9;piateta
+59;La Bâlci;food;1552.0833;638.0208;9;piateta
+60;Galactic Popcorn;food;1071.3542;322.9167;2;distractii
+61;Japanos;food;1323.9583;514.0625;6;food_central
+62;Gold Baklava;food;1330.7292;527.0833;6;food_central
+63;Sombrero;food;1345.8333;519.2708;6;food_central
+64;Ikaria;food;1416.1458;520.3125;6;food_central
+65;Le Jambon;food;1431.7708;520.3125;6;food_central
+66;Transalpina;food;1444.2708;520.3125;6;food_central
+67;Krust;food;1457.8125;525;6;food_central
+68;Pleșcavița;food;906.7708;324.4792;2;distractii
+69;5 to Go;cafe;1365.625;444.2708;6;food_central
+70;Pick Up Coffee;cafe;1560.9375;543.2292;9;piateta
+71;Tanz;cafe;1461.9792;466.6667;6;food_central
+72;KAF;cafe;1186.4583;394.7917;4;sport
+73;Daiana Dines;cafe;1479.1667;435.9375;6;food_central
+74;Book Zone + Cafenea;cafe;1313.5417;408.8542;6;food_central
+75;Domeniile Ostrov;cafe;1347.3958;502.6042;6;food_central
+76;Altos Bar;cafe;1366.6667;460.9375;6;food_central
+77;Bar 1;cafe;1111.4583;287.5;2;distractii
+78;Bar 2;cafe;1150;308.8542;3;food_nord
+79;Bar 3;cafe;1190.1042;321.875;3;food_nord
+80;Bar 4;cafe;873.4375;383.8542;1;beraria
+81;Bar 5;cafe;956.7708;383.8542;1;beraria
+82;Bar 6;cafe;1204.1667;401.0417;4;sport
+83;Bar 7;cafe;1174.4792;514.0625;8;parc
+84;Bar 8;cafe;1243.75;557.2917;8;parc
+85;Bar 9;cafe;1568.2292;363.5417;6;food_central
+86;Bar 10;cafe;1665.1042;458.3333;10;prom_est
+87;Bar 11;cafe;1541.1458;497.3958;6;food_central
+88;Bar 12;cafe;1707.2917;568.75;10;prom_est
+89;Bar 13;cafe;1228.125;676.0417;8;parc
+90;Bar 14;cafe;1264.5833;743.2292;11;arena
+91;Bar 15;cafe;1261.9792;834.8958;11;arena
+92;Bar 16;cafe;1481.7708;652.0833;9;piateta
+93;Bar 17;cafe;1610.4167;595.3125;10;prom_est
+94;Bar 18;cafe;1583.3333;643.75;10;prom_est
+95;Bar 19;cafe;1679.6875;670.8333;10;prom_est
+96;Bar 20;cafe;1432.2917;828.125;11;arena
+97;PORC;fashion;1266.6667;395.8333;4;sport
+98;Bogas;fashion;1219.7917;466.6667;4;sport
+99;Neovista;fashion;1497.9167;449.4792;6;food_central
+100;Made by Society;fashion;1613.5417;616.1458;10;prom_est
+101;Noriel;fashion;1703.6458;631.25;10;prom_est
+102;Young Rich White;fashion;1318.2292;498.9583;6;food_central
+103;Ice Concept;fashion;1333.3333;498.9583;6;food_central
+104;Eau Dubai;fashion;1359.375;498.9583;6;food_central
+105;Flash Art;fashion;1369.2708;498.9583;6;food_central
+106;Secret Fashion Society;fashion;1379.1667;498.9583;6;food_central
+107;Signature by G;fashion;1389.5833;498.9583;6;food_central
+108;Modish;fashion;1401.0417;506.25;6;food_central
+109;Lainer;fashion;1408.3333;494.7917;6;food_central
+110;FDA;fashion;1414.0625;506.25;6;food_central
+111;Party Shop;fashion;1422.3958;494.7917;6;food_central
+112;Urban Brands;fashion;1432.2917;493.75;6;food_central
+113;Maws Shop;fashion;1437.5;506.25;6;food_central
+114;Waves;fashion;1465.625;504.1667;6;food_central
+115;Girl Code;fashion;1478.125;504.1667;6;food_central
+116;Hamza;fashion;1477.0833;466.6667;6;food_central
+117;Miniso;fashion;1437.5;468.75;6;food_central
+118;Dahlia;fashion;1425;468.75;6;food_central
+119;Art Area;fashion;1413.0208;468.75;6;food_central
+120;Southside;fashion;1401.0417;463.5417;6;food_central
+121;Barner;fashion;1389.5833;468.75;6;food_central
+122;Grim;fashion;1385.4167;480.2083;6;food_central
+123;Miniso (2);fashion;1449.4792;468.75;6;food_central
+124;Ursus Cooler;partener;1161.4583;395.8333;4;sport
+125;Ursus Sports Bar;partener;1222.9167;397.3958;4;sport
+126;Ursus Remix;partener;1703.6458;544.7917;10;prom_est
+127;Lidl;partener;1118.2292;501.0417;8;parc
+128;Magazin Lidl;partener;1740.1042;438.0208;7;lidl
+129;Coca Cola;partener;961.4583;509.375;8;parc
+130;glo hilo Join the Circle;partener;1251.5625;784.8958;11;arena
+131;BT;partener;1038.5417;520.8333;8;parc
+132;eMAG;partener;1044.7917;413.5417;4;sport
+133;Essence;partener;1034.8958;436.4583;4;sport
+134;Sprite;partener;1063.0208;430.7292;4;sport
+135;Bump App;partener;1097.9167;446.3542;4;sport
+136;Takis;partener;1083.3333;465.1042;4;sport
+137;Bumbu;partener;1121.875;468.75;4;sport
+138;Oppo;partener;1148.9583;472.9167;4;sport
+139;Velo;partener;1129.1667;411.9792;4;sport
+140;Head & Shoulders + Old Spice;partener;1154.6875;425.5208;4;sport
+141;Jägermeister;partener;1256.25;591.6667;8;parc
+142;Stay Fit;partener;1263.5417;615.625;8;parc
+143;Red Bull;partener;1077.6042;403.6458;4;sport
+144;Kent;partener;1483.3333;619.7917;9;piateta
+145;Promotors;partener;1523.4375;459.8958;6;food_central
