@@ -94,6 +94,16 @@ describe('08 · corecturile planului de alertă F213A/B/C (vectors-final-2027.js
   }
 });
 
+describe('09 · prognoza în decizie, peste 01 + 07 + 08 (vectors-fc-2027.json)', () => {
+  for (const r of rows('vectors-fc-2027.json')) {
+    it(`${r.scenario} ${r.variant}`, () => {
+      const d = day(r.scenario, r.variant);
+      const avoided = d.alerts.reduce((t, x) => t + (x.avoided?.length ?? 0), 0);
+      expect([...kpi(d), avoided]).toEqual([r.crowdedPersonMin, r.balked, r.revenue, r.targetsAvoidedForecast]);
+    }, T);
+  }
+});
+
 describe('02 · timpul real la coadă = queuePersonMin / joined (asteptare-2027.json)', () => {
   for (const r of vectorJson('logica-v3/asteptare-2027.json').rows as Row[]) {
     it(`${r.scenario} ${r.variant}`, () => {

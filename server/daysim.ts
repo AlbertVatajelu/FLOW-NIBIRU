@@ -58,6 +58,9 @@ const TICKET_BIAS_OTHER = 0.6;
 export const CRITIC_PER_M2 = 4; // pragul critic (Helbing și Mukerji, Love Parade 2010)
 export const AFTER = 48; // cât se urmărește coada la ieșire după închidere (pași)
 export const FULL_AT = 1.1; // zona e „plină” la 110% din capacitate: drum făcut degeaba (08b §1; numele e al meu)
+// 09 (EXP-214 F): orizontul (6 pași = 30 min) și pragul (60%) pentru zonele-țintă; presupuneri (nivel D), necalibrate.
+export const TARGET_FC_STEPS = 6;
+export const TARGET_FC_PCT = 60;
 
 const V = VENUES.length;
 const A = AREAS.length;
@@ -293,6 +296,7 @@ export interface DayAlert {
   etaMin: number | null;
   reachable?: number; // 08: câți puteau primi alerta (doar cu corecturile)
   planRate?: number; // 08: rata de acceptare estimată folosită în plan (doar cu corecturile)
+  avoided?: { areaIndex: number; fc30: number }[]; // 09: zonele-țintă excluse de prognoză (doar cu regula pornită)
 }
 
 export interface Dosing {
@@ -785,6 +789,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
   const penalty = new Float64Array(A);
   const freeRoom = new Int32Array(A);
   const fcPct = new Float64Array(A); // prognoza liniară la 15 minute, în %
+  const fc30 = new Float64Array(A); // 09: prognoza liniară la 30 de minute, în %
   const etaOf: (number | null)[] = new Array(A).fill(null);
   const dealOn = new Uint8Array(V);
   const codes = new Int32Array(V);
@@ -865,6 +870,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         const d = (k / cap[a]) * 100;
         status[a] = nextStatus(status[a], d, cfg.hysteresis);
         fcPct[a] = linear(d, dens2[a], ALERT_HORIZON);
+        if (cfg.targetAvoidForecast) fc30[a] = linear(d, dens2[a], TARGET_FC_STEPS);
         const slope = (d - dens2[a]) / 2;
         const eta = slope > 0 ? Math.ceil((85 - d) / slope) * 5 : Infinity;
         etaOf[a] = d >= 85 ? 0 : eta <= 15 ? eta : null;
@@ -921,12 +927,21 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
     // 3.7 Alertele aprobate acum (08c §2): planul, cine primește sugestia, cine urmează.
     for (const a of approvedNow) {
       const k = onSensors ? known[a] : count[a];
-      const free = AREAS.map((_, b) => ({
-        id: b,
-        room: b !== a && status[b] === 'liber' && venuesIn[b].some((v) => wOf[v] > 0) ? freeRoom[b] : 0,
-        // 08 (F213A): distanța pe alei între centrele zonelor, nu linia dreaptă.
-        dist: cfg.redirectFixes ? AREA_NET[a][b] : AREA_DIST[a][b],
-      }));
+      const avoided: { areaIndex: number; fc30: number }[] = [];
+      const free = AREAS.map((_, b) => {
+        let ok = b !== a && status[b] === 'liber' && venuesIn[b].some((v) => wOf[v] > 0);
+        // 09: zona care, după prognoza liniară, trece de 60% în 30 de minute nu e țintă (intră cu loc liber 0).
+        if (ok && cfg.targetAvoidForecast && fc30[b] >= TARGET_FC_PCT) {
+          ok = false;
+          avoided.push({ areaIndex: b, fc30: Math.round(fc30[b]) });
+        }
+        return {
+          id: b,
+          room: ok ? freeRoom[b] : 0,
+          // 08 (F213A): distanța pe alei între centrele zonelor, nu linia dreaptă.
+          dist: cfg.redirectFixes ? AREA_NET[a][b] : AREA_DIST[a][b],
+        };
+      });
       // Lista de trimitere: cu aplicația, în zonă, liberi, fără sugestie în curs.
       const list: number[] = [];
       const fillList = () => {
@@ -982,6 +997,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         reached: null,
         etaMin: etaOf[a],
         ...(cfg.redirectFixes ? { reachable: list.length, planRate } : {}),
+        ...(cfg.targetAvoidForecast ? { avoided } : {}),
       });
     }
 

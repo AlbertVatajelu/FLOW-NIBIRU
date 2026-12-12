@@ -451,6 +451,11 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
               estimată ~{Math.round(a.planRate * 100)}%, din răspunsuri · simulat
             </span>
           )}
+          {a.avoided?.map((z) => (
+            <span key={z.areaIndex} className="muted small">
+              {AREAS[z.areaIndex].name} exclusă: prognoză 30 min {z.fc30}% · simulat
+            </span>
+          ))}
         </p>
       ))}
       {!groups.length ? (
@@ -471,6 +476,12 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
         </>
       )}
       <p className="muted small">În ultima oră: {alertsInHour(d, step)} alerte.</p>
+      {cfg.targetAvoidForecast && (
+        <p className="muted small">
+          Ținte evitate de prognoză azi: {d.alerts.filter((a) => a.step <= step).reduce((t, a) => t + (a.avoided?.length ?? 0), 0)}{' '}
+          (zone care, după prognoza la 30 de minute, trec de 60%) · simulat
+        </p>
+      )}
       <p className="muted small">
         Starea zonelor o văd toți cei cu FLOW; sugestia de a pleca ajunge doar la câți trebuie, socotind că o urmează{' '}
         {Math.round(cfg.followRate * 100)}% (ipoteză). În simularea pe zile, operatorul aprobă fiecare alertă după{' '}

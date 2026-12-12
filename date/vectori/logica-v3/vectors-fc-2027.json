@@ -1,0 +1,79 @@
+{
+ "dataKind": "SYNTHETIC",
+ "engine": "BASELINE-1.0",
+ "source": "runDay, sămânța 2027, 100.000, RunOptions.experimental = FINAL + targetAvoidForecast",
+ "population": 100000,
+ "seed": 2027,
+ "howToReproduceInLab": {
+  "flow": true,
+  "experimental": {
+   "sameCategoryBonus": 2,
+   "venueWaitFilter": 0.5,
+   "redirectNetworkDist": true,
+   "reachableEligible": true,
+   "followRateEstimated": true,
+   "targetAvoidForecast": true
+  }
+ },
+ "fields": {
+  "crowdedPersonMin": "kpi.crowdedPersonMin",
+  "balked": "realism.venues.balked",
+  "revenue": "kpi.revenue",
+  "targetsAvoidedForecast": "experimental.targetsAvoided.forecast (zone-țintă excluse de prognoză, pe zi)",
+  "flowMoves": "mutări FLOW: prima mutare în altă zonă după acceptare, în zona-țintă",
+  "badMoves": "dintre ele, spre zone cu ocupare reală ≥ 60% în [s+1, s+6]",
+  "badMoveSharePct": "badMoves / flowMoves · 100"
+ },
+ "levels": {
+  "horizon": "30 min (6 pași): nivel D",
+  "threshold": "60%: nivel D",
+  "forecast": "prognoza liniară a kitului din starea estimată, nu Ensemble R-202"
+ },
+ "crossCheck": "festival = rândul festival;2027;FINAL+F din results/experiments/EXP-214-FC-DEV/by-seed.csv",
+ "rows": [
+  {
+   "scenario": "festival",
+   "variant": "FINAL+F",
+   "crowdedPersonMin": 3389620,
+   "balked": 3595,
+   "revenue": 10483693,
+   "targetsAvoidedForecast": 25,
+   "flowMoves": 5359,
+   "badMoves": 82,
+   "badMoveSharePct": 1.5301
+  },
+  {
+   "scenario": "promenada",
+   "variant": "FINAL+F",
+   "crowdedPersonMin": 8465745,
+   "balked": 56811,
+   "revenue": 11938698,
+   "targetsAvoidedForecast": 10,
+   "flowMoves": 11124,
+   "badMoves": 1367,
+   "badMoveSharePct": 12.2887
+  },
+  {
+   "scenario": "rock",
+   "variant": "FINAL+F",
+   "crowdedPersonMin": 3882050,
+   "balked": 5617,
+   "revenue": 10781522,
+   "targetsAvoidedForecast": 19,
+   "flowMoves": 6351,
+   "badMoves": 401,
+   "badMoveSharePct": 6.314
+  },
+  {
+   "scenario": "headliner",
+   "variant": "FINAL+F",
+   "crowdedPersonMin": 3389620,
+   "balked": 3595,
+   "revenue": 10363609,
+   "targetsAvoidedForecast": 25,
+   "flowMoves": 5359,
+   "badMoves": 82,
+   "badMoveSharePct": 1.5301
+  }
+ ]
+}

@@ -1098,6 +1098,10 @@ function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolea
           [false, 'ca în kit'],
           [true, 'corectat: zone pe alei, doar cei disponibili, rata estimată din răspunsuri'],
         ])}
+        {group('Zona-țintă a unei alerte', 'Prognoza în alegerea zonei-țintă', 'targetAvoidForecast', [
+          [false, 'orice zonă liberă (kit)'],
+          [true, 'fără zonele cu prognoza peste 60% în 30 de minute'],
+        ])}
         {group('FLOW îi ține pe oameni departe de', 'Ce zone evită FLOW', 'penalizeBusy', [
           [false, 'zonele „Foarte aglomerat”'],
           [true, 'și zonele „Aglomerat”'],
