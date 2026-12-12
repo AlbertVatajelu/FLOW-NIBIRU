@@ -449,7 +449,7 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
           <span className="alert-plan">{redirectSummary(a.plan, cfg.redirectTarget, (id) => AREAS[id].short)}</span>
           {a.reachable !== undefined && a.planRate !== undefined && (
             <span className="muted small">
-              trimitem la {nf(a.notified)} disponibili (din {nf(a.reachable)} cu aplicația, liberi, în zonă) · acceptare
+              trimitem la {nf(a.notified)} din {nf(a.reachable)} disponibili (cu aplicația, liberi, în zonă) · acceptare
               estimată ~{Math.round(a.planRate * 100)}%, din răspunsuri · simulat
             </span>
           )}
