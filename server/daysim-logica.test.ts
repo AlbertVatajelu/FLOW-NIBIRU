@@ -5,6 +5,7 @@ import { DEFAULT_CONFIG, runDay, type DayResult, type SimConfig } from './daysim
 import { ALL_SCENARIOS } from '../shared/world';
 import { vectorJson } from './vectori-zile';
 import { MODES_2027 } from '../src/sim/labModes';
+import { ALERT_EXCESS_2027, alertExcess } from '../src/sim/labAlerts';
 
 interface Row {
   scenario: string;
@@ -102,6 +103,17 @@ describe('09 · prognoza în decizie, peste 01 + 07 + 08 (vectors-fc-2027.json)'
       expect([...kpi(d), avoided]).toEqual([r.crowdedPersonMin, r.balked, r.revenue, r.targetsAvoidedForecast]);
     }, T);
   }
+});
+
+describe('excesul în zonă cu / fără alertă (EXP-215-R208, festival 2027)', () => {
+  const cfg = { seed: DEFAULT_CONFIG.seed, people: DEFAULT_CONFIG.people };
+  for (const v of Object.keys(ALERT_EXCESS_2027)) {
+    it(`rândurile ${v} sunt exact alertele zilei din aplicație`, () => {
+      const map = alertExcess(day('festival', v), cfg);
+      expect(map && [...map.keys()]).toEqual(ALERT_EXCESS_2027[v].map((r) => r[0]));
+    }, T);
+  }
+  it('pentru altă zi (bonusul singur) nu se arată nimic', () => expect(alertExcess(day('festival', 'F210C-b2'), cfg)).toBeNull(), T);
 });
 
 describe('02 · timpul real la coadă = queuePersonMin / joined (asteptare-2027.json)', () => {

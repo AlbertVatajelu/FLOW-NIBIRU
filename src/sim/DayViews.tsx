@@ -31,6 +31,7 @@ import { ICONS, PhoneFrame, TabBar, type Tab } from '../components/Phone';
 import { SimBadge, StatusChip } from '../components/Status';
 import { Plus } from '../participant/ParticipantApp';
 import { SimLegend, SimMap, anchorOf } from './SimMap';
+import { alertExcess } from './labAlerts';
 
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
 const lei = (v: number) => `${nf(v)} lei`;
@@ -428,6 +429,7 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
     past.get(a.areaIndex)!.push(a.at);
   }
   const groups = [...past.entries()].sort((x, y) => y[1].length - x[1].length);
+  const excess = alertExcess(d, cfg);
   return (
     <div className={`card alert ${active.length ? 'alert-pending' : 'alert-none'}`}>
       <header className="card-head">
@@ -473,6 +475,31 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
               </li>
             ))}
           </ul>
+        </>
+      )}
+      {excess && (
+        <>
+          <h3>Excesul în zona alertei, în cele 30 de minute de după</h3>
+          <ul className="log">
+            {d.alerts.map((a, ix) => {
+              const e = excess.get(ix);
+              if (!e || a.step > step) return null;
+              return (
+                <li key={ix}>
+                  <strong>
+                    {a.at} · {a.area}
+                  </strong>{' '}
+                  <span className="muted">
+                    cu alertă {nf(e.with)} / fără alertă {nf(e.without)} persoane-minut peste 85%
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="muted small">
+            Aceeași zi, rulată o dată cu alerta și o dată fără ea (lipsește doar acea alertă). Simulat · festival, sămânța
+            2027.
+          </p>
         </>
       )}
       <p className="muted small">În ultima oră: {alertsInHour(d, step)} alerte.</p>
