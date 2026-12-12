@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, call } from './api';
 
 export interface FlowError {
@@ -15,11 +15,20 @@ export function useFlowState<T>(path: string, key?: string | null) {
   const [state, setState] = useState<T | null>(null);
   const [error, setError] = useState<FlowError | null>(null);
 
+  // La alertă, un GET poate aștepta AI-ul. Nu afișa din nou o stare anterioară unei decizii.
+  const sent = useRef(0);
+  const applied = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++sent.current;
     try {
-      setState(await call<T>(path, undefined, key));
+      const result = await call<T>(path, undefined, key);
+      if (request <= applied.current) return;
+      applied.current = request;
+      setState(result);
       setError(null);
     } catch (e) {
+      if (request <= applied.current) return;
+      applied.current = request;
       setError({ message: (e as Error).message, status: e instanceof ApiError ? e.status : 0 });
     }
   }, [path, key]);
@@ -33,6 +42,7 @@ export function useFlowState<T>(path: string, key?: string | null) {
     const id = setInterval(tick, 1000);
     if (PAUSE_HIDDEN) document.addEventListener('visibilitychange', tick);
     return () => {
+      applied.current = sent.current;
       clearInterval(id);
       document.removeEventListener('visibilitychange', tick);
     };

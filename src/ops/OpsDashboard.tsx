@@ -39,6 +39,7 @@ export function OpsDashboard() {
   const { state, error, refresh } = useFlowState<OpsState>('/api/ops/state', key);
   const [notice, setNotice] = useState<string | null>(null);
   const [phone, setPhone] = useState(demoPhone);
+  const [deciding, setDeciding] = useState(false);
 
   if (error?.status === 401) {
     const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -66,13 +67,21 @@ export function OpsDashboard() {
   if (!state) return <main className="o-gate muted">{error ? `Eroare: ${error.message}` : 'Se încarcă…'}</main>;
 
   const act = async (action: string, body: object = {}) => {
+    const isDecision = action === 'approve' || action === 'reject';
+    if (isDecision) setDeciding(true);
     try {
       await call(`/api/ops/${action}`, body, key);
       setNotice(null);
     } catch (e) {
       setNotice((e as Error).message);
     }
-    void refresh();
+    if (isDecision) {
+      try {
+        await refresh();
+      } finally {
+        setDeciding(false);
+      }
+    } else void refresh();
   };
   const newPhone = () => {
     const n = String(Date.now());
@@ -201,36 +210,62 @@ export function OpsDashboard() {
               <p className="muted">Nicio alertă. FLOW avertizează când estimarea unei zone trece de pragul demo.</p>
             ) : (
               <>
-                <p className="alert-summary">{alert.summary}</p>
-                <p className="muted small">
-                  {alert.source === 'ai' ? 'Rezumat scris de AI din cifrele de mai jos' : 'Rezumat pe reguli'}
-                </p>
+                <p className="alert-summary">{zoneById(alert.facts.zoneId).name} · {alert.facts.eventName} la {alert.facts.eventTime}</p>
                 <dl className="stats">
                   <div>
-                    <dt>Acum</dt>
+                    <dt>La alertă</dt>
                     <dd>{alert.facts.density}%</dd>
-                  </div>
-                  <div>
-                    <dt>Ritm</dt>
-                    <dd>+{alert.facts.slope} pp/min</dd>
                   </div>
                   <div>
                     <dt>În 10 min</dt>
                     <dd>{alert.facts.forecast10}%</dd>
                   </div>
                   <div>
-                    <dt>{alert.facts.eventName}</dt>
-                    <dd>{alert.facts.eventTime}</dd>
+                    <dt>Acum</dt>
+                    <dd>{state.zones.find((z) => z.id === alert.facts.zoneId)?.density ?? '—'}%</dd>
                   </div>
                 </dl>
-                <p className="alert-plan">
-                  <span className="eyebrow">Câți anunțăm</span>
-                  {redirectSummary(alert.plan, REDIRECT.target, (id) => zoneById(id).short)}
-                  <span className="muted small"> Ipoteză: urmează sugestia 25% din cei anunțați.</span>
+                <p className="muted small">
+                  La declanșare, ritmul era de +{alert.facts.slope} pp/min. Prognoza se referă la acel moment.
                 </p>
+                {alert.source === 'ai' && <p className="small">Rezumat AI la alertă · {alert.summary}</p>}
+                <div className="alert-plan">
+                  {alert.plan.notify > 0 ? (
+                    <>
+                      <strong>{alert.plan.notify.toLocaleString('ro-RO')} invitații propuse</strong>
+                      <span> · țintă de redistribuire {alert.plan.move.toLocaleString('ro-RO')} persoane</span>
+                      <p className="muted small">
+                        Rată presupusă de răspuns {Math.round(REDIRECT.followRate * 100)}%
+                        {alert.plan.capped === 'aplicatie' && ' · Limită de participanți cu aplicația'}
+                        {alert.plan.capped === 'loc' && ' · Limită de locuri disponibile'}
+                      </p>
+                    </>
+                  ) : redirectSummary(alert.plan, REDIRECT.target, (id) => zoneById(id).short)}
+                </div>
                 <div className="proposal">
                   <span className="eyebrow">Mesaj public propus</span>
                   <p>{alert.publicMessage}</p>
+                </div>
+                {alert.decision !== 'approved' && (
+                  <div className="actions">
+                    <button className="btn btn-primary" disabled={deciding} onClick={() => act('approve')}>
+                      Aprobă mesajul și traseele
+                    </button>
+                    {alert.decision === 'pending' && (
+                      <button className="btn btn-secondary" disabled={deciding} onClick={() => act('reject')}>
+                        Respinge
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="proposal">
+                  {alert.plan.split.length > 0 && (
+                    <p className="muted small">
+                      Distribuție propusă · {alert.plan.split.map(({ id, share }) =>
+                        `${zoneById(id).short} ${Math.round(share * 100)}%`
+                      ).join(' · ')}
+                    </p>
+                  )}
                   <span className="eyebrow">Alternative pe vibe</span>
                   <ul className="recs">
                     {VIBES.map((v) => {
@@ -252,18 +287,6 @@ export function OpsDashboard() {
                     })}
                   </ul>
                 </div>
-                {alert.decision !== 'approved' && (
-                  <div className="actions">
-                    <button className="btn btn-primary" onClick={() => act('approve')}>
-                      Aprobă mesajul și traseele
-                    </button>
-                    {alert.decision === 'pending' && (
-                      <button className="btn btn-secondary" onClick={() => act('reject')}>
-                        Respinge
-                      </button>
-                    )}
-                  </div>
-                )}
               </>
             )}
           </div>

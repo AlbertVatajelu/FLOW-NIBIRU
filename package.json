@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server/index.ts",
-    "test": "vitest run shared server",
+    "test": "vitest run shared server --exclude \"server/daysim*.test.ts\" --bail=1",
+    "test:sim": "vitest run server/daysim --bail=1",
+    "test:all": "vitest run shared server --bail=1",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "start": "cross-env NODE_ENV=production tsx server/index.ts",

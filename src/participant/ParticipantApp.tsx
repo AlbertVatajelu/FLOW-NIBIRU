@@ -1,5 +1,5 @@
 // Rama aplicației de telefon (10c §3; textele: 12 §6.3).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zoneById } from '../../shared/fixture';
 import type { Cat } from '../../shared/world';
 import { TabBar, type Tab } from '../components/Phone';
@@ -62,6 +62,11 @@ export function ParticipantApp() {
   const [pickingVibe, setPickingVibe] = useState(false);
 
   const { state, error, notice } = p;
+  // Traseul deschis aparține unei singure recomandări. Reset păstrează preferința.
+  useEffect(() => {
+    setRecRoute(false);
+  }, [state?.rec?.option.id]);
+
   if (!state) {
     return (
       <main className="p-loading">
