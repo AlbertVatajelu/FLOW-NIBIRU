@@ -4,7 +4,7 @@ import type { DayResult, SimConfig, SimRun, Spread } from '../../server/daysim';
 import { AREAS, COMMERCE, DAYS, ALL_SCENARIOS, PERSONAS, VENUES, dayOf } from '../../shared/world';
 import { SimBadge } from '../components/Status';
 import { alertsInHour, statusesAt, truthAt } from './DayViews';
-import { BalkChannelsCard } from './LabCards';
+import { BalkChannelsCard, ValidatedCard } from './LabCards';
 import { SimLegend, SimMap } from './SimMap';
 
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
@@ -131,6 +131,7 @@ function DayView({ run, day, step }: { run: SimRun; day: number; step: number })
       </div>
       {d.flow && <CompareCard run={run} d={d} pair={pair} />}
       {d.flow && d.scenario.id === 'festival' && <BalkChannelsCard />}
+      {d.flow && <ValidatedCard />}
       {d.est && run.precision && <PrecisionCard run={run} pair={pair} />}
       {d.dosing && run.dosing && <DosingCard run={run} d={d} pair={pair} />}
       {run.forecast && <LeadCard run={run} pair={pair} />}
