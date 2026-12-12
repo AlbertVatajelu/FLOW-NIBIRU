@@ -4,6 +4,13 @@ import { BALKS_BY_MODE, BALK_CHANNELS, type BalkChannel } from './labBalks';
 import { CONFIRM_1, CONFIRM_SEEDS, type Interval } from './labConfirm';
 import { MODES_2027 } from './labModes';
 
+// Etichetele din seturile istorice se referă la versiunile de la data experimentului.
+function labLabel({ variant, label }: { variant: string; label: string }) {
+  if (variant === 'B') return 'FLOW de referință (aceeași categorie)';
+  if (variant === 'F210C-b2') return 'Bonus de categorie β = 2';
+  return label;
+}
+
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
 const pct = (v: number) => `${v > 0 ? '+' : ''}${nf(Math.round(v * 10) / 10)}%`;
 const SCENARIO_NAME: Record<string, string> = {
@@ -22,10 +29,10 @@ export function ModesCard({ scenario }: { scenario: string }) {
   const vs = (a: number, b: number) => pct(((b - a) / a) * 100);
   return (
     <div className="card">
-      <h2>Ce propun sugestiile: 3 moduri, aceeași zi</h2>
+      <h2>Laborator · Trei moduri de recomandare</h2>
       <p className="muted small">
-        simulat · sămânța 2027 · 100.000 de oameni. Aglomerația și refuzurile față de fără FLOW; vânzările față de FLOW actual
-        (aceeași categorie).
+        Experiment separat de configurarea selectată · 100.000 de participanți virtuali · sămânța 2027.
+        Aglomerația și refuzurile se compară cu ziua fără FLOW, iar vânzările cu FLOW de referință.
       </p>
       <table className="zones">
         <thead>
@@ -39,7 +46,7 @@ export function ModesCard({ scenario }: { scenario: string }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.variant}>
-              <td>{r.label}</td>
+              <td>{labLabel(r)}</td>
               <td className="num">
                 {nf(r.crowdedPersonMin)}
                 {r !== A && <span className="muted small"> {vs(A.crowdedPersonMin, r.crowdedPersonMin)}</span>}
@@ -60,7 +67,7 @@ export function ModesCard({ scenario }: { scenario: string }) {
   );
 }
 
-// 04 · Cardul „Validat pe 10 rulări noi”: pe scenariu, media și IC 95% (FLOW actual și bonusul β = 2), linia 0 = fără FLOW.
+// 04 · Media și IC 95% în experimentul cu bonus de categorie. Linia 0 corespunde zilei fără FLOW.
 export function ValidatedCard() {
   const rows = (pick: (v: (typeof CONFIRM_1)[number]['variants'][number]) => Interval) => {
     const all = CONFIRM_1.flatMap((s) => s.variants.map(pick));
@@ -74,15 +81,15 @@ export function ValidatedCard() {
   ];
   return (
     <div className="card">
-      <h2>Validat pe {CONFIRM_SEEDS} rulări noi</h2>
+      <h2>Laborator · Bonusul de categorie în {CONFIRM_SEEDS} rulări</h2>
       <p className="muted small">
-        simulat · 100.000 de oameni · {CONFIRM_SEEDS} rulări noi pe scenariu · regulile de evaluare scrise înainte. Media
+        Experiment separat de configurarea selectată · 100.000 de participanți virtuali · {CONFIRM_SEEDS} rulări pe scenariu. Media
         diferenței față de aceeași zi fără FLOW, cu intervalul de 95%. 3 scenarii distincte (headliner = festival + plecarea
         de la 00:30).
       </p>
       <p className="lab-key muted small">
         <span className="lab-dot" style={{ background: 'var(--muted)' }} />
-        FLOW actual (aceeași categorie)
+        FLOW de referință (aceeași categorie)
         <span className="lab-dot" style={{ background: 'var(--flow)' }} />
         bonus β = 2
       </p>
@@ -91,11 +98,11 @@ export function ValidatedCard() {
         const x = (v: number) => ((v - dom.lo) / (dom.hi - dom.lo)) * 100;
         return (
           <div key={mt.title}>
-            <h3>{mt.title}, față de fără FLOW</h3>
+            <h3>{mt.title}, față de ziua fără FLOW</h3>
             {CONFIRM_1.map((s) => (
               <div className="lab-ci" key={s.scenario}>
                 <span>{SCENARIO_NAME[s.scenario] ?? s.scenario}</span>
-                <svg viewBox="0 0 100 20" preserveAspectRatio="none" role="img" aria-label={`${SCENARIO_NAME[s.scenario] ?? s.scenario}: ${s.variants.map((v) => `${v.label} ${pct(mt.pick(v).mean)}`).join(', ')}`}>
+                <svg viewBox="0 0 100 20" preserveAspectRatio="none" role="img" aria-label={`${SCENARIO_NAME[s.scenario] ?? s.scenario} · ${s.variants.map((v) => `${labLabel(v)} ${pct(mt.pick(v).mean)}`).join(', ')}`}>
                   <line x1={x(0)} x2={x(0)} y1={0} y2={20} className="lab-zero" />
                   {s.variants.map((v, k) => {
                     const it = mt.pick(v);
@@ -122,7 +129,7 @@ export function ValidatedCard() {
           </div>
         );
       })}
-      <p className="muted small">vânzări: FLOW nu le schimbă cu mai mult de 1% (test formal); bonusul costă ~1,5%</p>
+      <p className="muted small">În acest experiment, variația vânzărilor cu FLOW de referință se încadrează în marja de ±1% față de ziua fără FLOW. Cu bonusul de categorie, vânzările scad cu aproximativ 1,5% față de FLOW de referință.</p>
     </div>
   );
 }
@@ -141,18 +148,19 @@ export function BalkChannelsCard() {
   const max = Math.max(...BALKS_BY_MODE.map((m) => total(m.balks)));
   return (
     <div className="card">
-      <h2>De unde vin refuzurile la coadă</h2>
+      <h2>Laborator · De unde vin refuzurile la coadă</h2>
       <p className="muted small">
-        Festival, 100.000 de oameni, media pe 5 rulări (semințele 2027–2031). Simulat; eșantion 20%, scalat: cifrele sunt
-        aproximative. Canalul e decizia care l-a dus pe om la stand.
+        Experiment separat de configurarea selectată · Festival · 100.000 de participanți virtuali.
+        Media pe 5 rulări (semințele 2027–2031) este estimată dintr-un eșantion de 20%.
+        Canalul indică ce decizie l-a adus pe participant la stand.
       </p>
       {BALKS_BY_MODE.map((m) => (
         <div className="bar-row lab-row" key={m.variant}>
           <div className="bar-label">
-            <span>{m.label}</span>
+            <span>{labLabel(m)}</span>
             <strong>~{nf(total(m.balks))}</strong>
           </div>
-          <div className="bar-track lab-stack" role="img" aria-label={`${m.label}: ~${nf(total(m.balks))} refuzuri`}>
+          <div className="bar-track lab-stack" role="img" aria-label={`${labLabel(m)} · ~${nf(total(m.balks))} refuzuri`}>
             {BALK_CHANNELS.filter((c) => m.balks[c] > 0).map((c) => (
               <span key={c} style={{ width: `${(m.balks[c] / max) * 100}%`, background: CHANNEL[c].color }} />
             ))}
@@ -174,7 +182,7 @@ export function BalkChannelsCard() {
         <tbody>
           {BALKS_BY_MODE.map((m) => (
             <tr key={m.variant}>
-              <td>{m.label}</td>
+              <td>{labLabel(m)}</td>
               {BALK_CHANNELS.map((c) => (
                 <td key={c} className="num">
                   {m.balks[c] > 0 ? nf(m.balks[c]) : '—'}

@@ -7,8 +7,17 @@ import { DEFAULT_CONFIG, runAll } from '../server/daysim';
 const dir = new URL('../dist/sim/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 
-const run = await runAll(DEFAULT_CONFIG);
-const status = { busy: false, runId: Date.now(), defaults: DEFAULT_CONFIG, livePort: 0, static: true };
+// Presetul FINAL+F din SimPage pentru distribuirea pe zile. Păstrăm baza locală pentru comparații.
+const staticConfig: typeof DEFAULT_CONFIG = {
+  ...DEFAULT_CONFIG,
+  sameCategory: true,
+  sameCategoryBonus: 2,
+  venueWaitFilter: 0.5,
+  redirectFixes: true,
+  targetAvoidForecast: true,
+};
+const run = await runAll(staticConfig);
+const status = { busy: false, runId: Date.now(), defaults: run.config, livePort: 0, static: true };
 writeFileSync(new URL('run.json', dir), JSON.stringify(run));
 writeFileSync(new URL('status.json', dir), JSON.stringify(status));
 console.log(`[FLOW] Simulare statică gata în ${run.tookMs} ms, scrisă în dist/sim/.`);
