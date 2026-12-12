@@ -152,6 +152,28 @@ export interface PublicState {
     route: RouteView | null;
   } | null;
   results: Results | null;
+  friend: FriendState;
+}
+
+// „Găsește un prieten”: merge doar cu partajarea locației pornită (opt-in) la amândoi. Prietenul se vede doar ca zonă
+// și minute de mers, niciodată prin identitatea lui. Locul de întâlnire e același pe ambele telefoane.
+export interface FriendState {
+  share: boolean;
+  code: string | null; // codul meu, cât timp partajez
+  paired: boolean;
+  friend: { zoneId: ZoneId; walkMin: number | null } | null;
+  meet: {
+    venue: string;
+    zoneId: ZoneId;
+    at: string;
+    why: 'auto' | 'button';
+    route: RouteView;
+    mine: number | null;
+    theirs: number | null;
+    arrived: boolean;
+    friendArrived: boolean;
+    found: boolean;
+  } | null;
 }
 
 export interface OpsState {

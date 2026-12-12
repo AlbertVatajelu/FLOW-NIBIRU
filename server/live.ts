@@ -8,11 +8,14 @@ import {
   claim,
   decide,
   end,
+  lost,
   opsView,
+  pairUp,
   publicView,
   setEmergency,
   setHelp,
   setOffers,
+  setShare,
   setVibe,
   start,
   type Engine,
@@ -30,6 +33,7 @@ export interface LiveStore {
 
 const PID = /^[A-Za-z0-9_-]{6,40}$/;
 const validPid = (v: unknown): v is string => typeof v === 'string' && PID.test(v);
+const CODE = /^[A-Z0-9]{4}$/;
 export const invalid = (res: express.Response, error = 'Cerere invalidă.') => void res.status(400).json({ error });
 // Acțiunile: 200 cu error = null sau 409 cu motivul.
 const reply = (res: express.Response, out: Outcome) => void res.status(out.error ? 409 : 200).json(out);
@@ -71,8 +75,29 @@ export function liveRoutes(store: LiveStore, publicP: (req: express.Request) => 
 
   r.post('/api/arrived', async (req, res) => {
     const { pid, target } = req.body ?? {};
-    if (!validPid(pid) || (target !== 'rec' && target !== 'deal')) return invalid(res);
+    if (!validPid(pid) || (target !== 'rec' && target !== 'deal' && target !== 'meet')) return invalid(res);
     reply(res, await store.run((s) => arrive(s, pid, target)));
+  });
+
+  // „Găsește un prieten”: partajarea locației (opt-in), legarea prin codul prietenului, „Ne-am pierdut”.
+  r.post('/api/share', async (req, res) => {
+    const { pid, on } = req.body ?? {};
+    if (!validPid(pid) || typeof on !== 'boolean') return invalid(res);
+    reply(res, await store.run((s) => setShare(s, pid, on)));
+  });
+
+  r.post('/api/friend', async (req, res) => {
+    const { pid, code } = req.body ?? {};
+    const c = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    if (!validPid(pid)) return invalid(res, 'Participant invalid.');
+    if (!CODE.test(c)) return invalid(res, 'Codul are 4 caractere.');
+    reply(res, await store.run((s) => pairUp(s, pid, c)));
+  });
+
+  r.post('/api/lost', async (req, res) => {
+    const { pid } = req.body ?? {};
+    if (!validPid(pid)) return invalid(res, 'Participant invalid.');
+    reply(res, await store.run((s) => lost(s, pid)));
   });
 
   r.post('/api/help', async (req, res) => {

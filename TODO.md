@@ -2,7 +2,7 @@
 
 Hotărâte de utilizator (12 decembrie 2026), fără ordine stabilită:
 
-- Unificarea: commit, push și verificarea pe Vercel (după memoria „flow-vercel-publicare”), la cererea lui.
+- Demo-ul live pe Vercel, de verificat cu cheia de operator (`/live?key=…`): Start, pașii, telefonul. După probe, `DEL flow:live`.
 - Modificările cerute de utilizator în aplicație.
 - Videoul de prezentare (deciziile și locul proiectului: memoria „flow-video-prezentare”).
 

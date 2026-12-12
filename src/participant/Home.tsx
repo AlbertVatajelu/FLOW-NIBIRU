@@ -181,8 +181,8 @@ export function Home({
               <path d="M38 8 C28 12 24 20 22 36" />
               <circle cx="22" cy="36" r="3" />
             </svg>
-            <strong>Ne întâlnim?</strong>
-            <span>Un loc liber între tine și prietenul tău, cu drumul pentru fiecare.</span>
+            <strong>Găsește un prieten</strong>
+            <span>Vă vedeți pe hartă; dacă vă pierdeți, FLOW vă trimite pe amândoi într-un loc liber.</span>
           </button>
         </div>
       </section>

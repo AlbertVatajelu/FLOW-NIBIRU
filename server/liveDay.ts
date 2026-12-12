@@ -9,6 +9,7 @@ import { dealGate } from '../shared/rules';
 import type {
   AlertFacts,
   Claim,
+  FriendState,
   OpsState,
   Option,
   Phase,
@@ -42,12 +43,25 @@ export type Action =
   | { at: number; kind: 'link'; pid: string; zone: number }
   | { at: number; kind: 'go'; agent: number; venue: number };
 
+// Locul de întâlnire cu prietenul: același obiect, copiat la amândoi.
+export interface Meet {
+  v: number;
+  at: string;
+  why: 'auto' | 'button';
+  found?: boolean; // amândoi au ajuns la loc
+}
+
 export interface Participant {
   vibe: Vibe | null;
   agent: number; // omul din simulare; −1 până la legare
   zone: number; // zona cerută la legare
   target: number; // locul recomandării ales cu „Am ajuns”; −1 niciunul
   help: { at: string; ack: boolean } | null;
+  // „Găsește un prieten” (opționale: stările vechi din Redis nu le au). Cât timp friend e setat, amândoi partajează.
+  share?: boolean;
+  code?: string | null;
+  friend?: string | null;
+  meet?: Meet | null;
 }
 
 export interface State {
@@ -80,7 +94,9 @@ const fail = (error: string): Outcome => ({ error });
 // Reset păstrează participanții, cu vibe-ul lor (03 R16); oamenii lor se aleg din nou la pornire.
 export function createState(keep?: Record<string, Participant>): State {
   const participants: Record<string, Participant> = {};
-  for (const [pid, p] of Object.entries(keep ?? {})) participants[pid] = { vibe: p.vibe, agent: -1, zone: -1, target: -1, help: null };
+  for (const [pid, p] of Object.entries(keep ?? {})) {
+    participants[pid] = { vibe: p.vibe, agent: -1, zone: -1, target: -1, help: null, share: p.share, code: p.code, friend: p.friend };
+  }
   return {
     phase: 'idle',
     scenario: 0,
@@ -213,6 +229,7 @@ export function tick(s: State, e: Engine): number[] {
     logEvent(s, `${ZONES[al.areaIndex].name}: ${al.notified} invitații trimise, ${al.followers} oameni urmează sugestia.`);
   }
   const fresh = notePending(s, before);
+  noteFriends(s);
   if (s.step >= STEPS) finish(s);
   return fresh;
 }
@@ -320,7 +337,10 @@ function linkZone(s: State): number {
 
 function ensureLinked(s: State, pid: string, p: Participant) {
   if (s.phase !== 'running' || p.agent >= 0 || s.actions.some((a) => a.kind === 'link' && a.pid === pid)) return;
-  p.zone = linkZone(s);
+  // prietenii vin împreună: telefonul primește un om din zona prietenului, dacă acesta are deja unul
+  const f = friendOf(s, p);
+  const fa = f && agentOf(s, f);
+  p.zone = fa ? fa.area : linkZone(s);
   s.actions.push({ at: s.step, kind: 'link', pid, zone: p.zone });
 }
 
@@ -438,10 +458,18 @@ export function claim(s: State, pid: string): { claim: Claim } | { error: string
 }
 
 // „Am ajuns”: omul din simulare pornește spre loc la pasul următor, prin același cod de mers, coadă și cumpărare.
-export function arrive(s: State, pid: string, target: 'rec' | 'deal'): Outcome {
+export function arrive(s: State, pid: string, target: 'rec' | 'deal' | 'meet'): Outcome {
   const p = participant(s, pid);
   if (!p) return fail(TOO_MANY);
   if (p.agent < 0) return fail('Telefonul nu are încă un om în simulare.');
+  if (target === 'meet') {
+    if (!p.meet || s.phase !== 'running') return fail('Nu ai un loc de întâlnire.');
+    const v = p.meet.v;
+    if (!s.actions.some((a) => a.kind === 'go' && a.agent === p.agent && a.venue === v && a.at === s.step)) {
+      s.actions.push({ at: s.step, kind: 'go', agent: p.agent, venue: v });
+    }
+    return ok;
+  }
   if (target === 'deal') {
     const c = s.claims.find((x) => x.participantId === pid);
     if (!c) return fail('Nu ai un cod revendicat.');
@@ -566,6 +594,7 @@ export function publicView(s: State, pid: string): PublicState | null {
           route: mine ? toVenue(mine.v) : null,
         },
     results: results(s),
+    friend: friendView(s, p, here, zone),
   };
 }
 
@@ -615,6 +644,143 @@ export function opsView(s: State, publicUrl: string): OpsState {
     results: results(s),
     log: s.log,
     publicUrl,
+  };
+}
+
+// ---- „Găsește un prieten” ----
+
+const APART_MIN = 3; // peste atâtea minute de mers, în zone diferite, prietenii s-au pierdut
+const friendOf = (s: State, p: Participant) => (p.friend ? (s.participants[p.friend] ?? null) : null);
+const nodeOf = (ag: { venue: number; point: number }) => (ag.venue >= 0 ? ag.venue : ag.point);
+
+// Locul de întâlnire dintr-o zonă: standul cel mai apropiat de centrul ei, fără scene (o scenă cu bilet nu primește
+// pe oricine) și fără porțile „Acces rapid”; −1 dacă zona nu are unul.
+const MEET_AT = ZONES.map((z, a) => {
+  let best = -1;
+  if (z.id.startsWith('gate')) return best;
+  for (let v = 0; v < V; v++) {
+    if (VENUES[v].area !== a || VENUES[v].cat === 'scena') continue;
+    if (best < 0 || Math.hypot(VENUES[v].x - z.x, VENUES[v].y - z.y) < Math.hypot(VENUES[best].x - z.x, VENUES[best].y - z.y)) best = v;
+  }
+  return best;
+});
+
+// Perechea, cu nodurile oamenilor din simulare; null dacă nu se poate (oprit, urgență, prieten fără om).
+function pairOf(s: State, p: Participant) {
+  const f = friendOf(s, p);
+  const a = agentOf(s, p);
+  const b = f && agentOf(s, f);
+  if (s.phase !== 'running' || emergencyOn(s) || !f || !a || !b) return null;
+  const na = nodeOf(a);
+  const nb = nodeOf(b);
+  return { f, a: na, b: nb, apart: a.area !== b.area && walkMin(NET[na][nb]) > APART_MIN };
+}
+
+// Ca „Ne întâlnim?” din HUD: zonele „Liber”, întâi după cel mai lung dintre cele două drumuri, apoi după suma lor.
+function meetSpot(s: State, a: number, b: number): number {
+  let best = -1;
+  for (let k = 0; k < ZONES.length; k++) {
+    const v = MEET_AT[k];
+    if (v < 0 || statusIn(s, k) !== 'liber') continue;
+    const far = Math.max(NET[a][v], NET[b][v]);
+    const bestFar = best < 0 ? Infinity : Math.max(NET[a][best], NET[b][best]);
+    if (far < bestFar || (far === bestFar && NET[a][v] + NET[b][v] < NET[a][best] + NET[b][best])) best = v;
+  }
+  return best;
+}
+
+function setMeet(s: State, p: Participant, why: Meet['why']): Outcome {
+  const pair = pairOf(s, p);
+  if (!pair) return fail('Locul de întâlnire se caută doar cât rulează simularea și amândoi aveți un om în ea.');
+  const v = meetSpot(s, pair.a, pair.b);
+  if (v < 0) return fail('Acum nu e nicio zonă liberă pentru întâlnire.');
+  p.meet = { v, at: clock(s), why };
+  pair.f.meet = { ...p.meet };
+  return ok;
+}
+
+// La fiecare pas: cine a ajuns la loc și cine s-a pierdut (o singură dată pe pereche).
+function noteFriends(s: State) {
+  for (const [pid, p] of Object.entries(s.participants)) {
+    const pair = p.friend && pid < p.friend ? pairOf(s, p) : null;
+    if (!pair) continue;
+    if (p.meet && pair.a === p.meet.v && pair.b === p.meet.v) p.meet.found = pair.f.meet!.found = true;
+    if (pair.apart && (!p.meet || p.meet.found)) setMeet(s, p, 'auto');
+  }
+}
+
+export function setShare(s: State, pid: string, on: boolean): Outcome {
+  const p = participant(s, pid);
+  if (!p) return fail(TOO_MANY);
+  if (on && !p.share) {
+    let code: string;
+    do {
+      code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+    } while (Object.values(s.participants).some((x) => x.code === code));
+    p.share = true;
+    p.code = code;
+  }
+  if (!on) {
+    // oprirea partajării desparte perechea: prietenul nu te mai vede
+    const f = friendOf(s, p);
+    if (f) f.friend = f.meet = null;
+    p.share = false;
+    p.code = p.friend = p.meet = null;
+  }
+  return ok;
+}
+
+export function pairUp(s: State, pid: string, code: string): Outcome {
+  const p = participant(s, pid);
+  if (!p) return fail(TOO_MANY);
+  if (!p.share) return fail('Pornește întâi partajarea locației.');
+  if (p.friend) return fail('Ai deja un prieten legat.');
+  if (code === p.code) return fail('Acesta e codul tău; scrie codul prietenului.');
+  const found = Object.entries(s.participants).find(([id, x]) => id !== pid && x.share && x.code === code);
+  if (!found) return fail('Codul nu e al unui telefon care partajează locația.');
+  const [fid, f] = found;
+  if (f.friend) return fail('Prietenul are deja pe cineva legat.');
+  p.friend = fid;
+  f.friend = pid;
+  p.meet = f.meet = null;
+  if (pairOf(s, p)?.apart) setMeet(s, p, 'auto');
+  return ok;
+}
+
+// „Ne-am pierdut”: locul comun, acum, la cererea oricăruia.
+export function lost(s: State, pid: string): Outcome {
+  const p = participant(s, pid);
+  if (!p) return fail(TOO_MANY);
+  if (!p.friend) return fail('Nu ai un prieten legat.');
+  return setMeet(s, p, 'button');
+}
+
+// Ce vede telefonul: prietenul doar ca zonă și minute, locul de întâlnire cu drumul tău.
+function friendView(s: State, p: Participant, here: Point, zone: number): FriendState {
+  const f = friendOf(s, p);
+  const ag = agentOf(s, p);
+  const fa = f && agentOf(s, f);
+  const m = s.phase === 'running' && !emergencyOn(s) ? (p.meet ?? null) : null;
+  const mins = (x: typeof ag, v: number) => (x ? walkMin(NET[nodeOf(x)][v]) : null);
+  return {
+    share: !!p.share,
+    code: p.code ?? null,
+    paired: !!f,
+    friend: fa ? { zoneId: ZONES[fa.area].id, walkMin: ag ? walkMin(NET[nodeOf(ag)][nodeOf(fa)]) : null } : null,
+    meet: m
+      ? {
+          venue: VENUES[m.v].name,
+          zoneId: ZONES[VENUES[m.v].area].id,
+          at: m.at,
+          why: m.why,
+          route: routeFrom(here, ZONES[zone].id, [VENUES[m.v].x, VENUES[m.v].y], ZONES[VENUES[m.v].area].id),
+          mine: mins(ag, m.v),
+          theirs: mins(fa, m.v),
+          arrived: ag?.venue === m.v,
+          friendArrived: fa?.venue === m.v,
+          found: !!m.found,
+        }
+      : null,
   };
 }
 

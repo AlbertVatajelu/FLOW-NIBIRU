@@ -31,7 +31,10 @@ export function useParticipant() {
     notice,
     setVibe: (vibe: Vibe) => act('/api/vibe', { vibe }),
     claim: () => act('/api/claim', {}),
-    arrived: (target: 'rec' | 'deal') => act('/api/arrived', { target }),
+    arrived: (target: 'rec' | 'deal' | 'meet') => act('/api/arrived', { target }),
+    share: (on: boolean) => act('/api/share', { on }),
+    pair: (code: string) => act('/api/friend', { code }),
+    lost: () => act('/api/lost', {}),
     help: (on: boolean) => act('/api/help', { on }),
   };
 }

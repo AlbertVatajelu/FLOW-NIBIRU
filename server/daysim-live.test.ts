@@ -4,7 +4,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { enrich } from './ai';
 import { DEFAULT_CONFIG, createDay, runDay, type Day } from './daysim';
 import { cloudStore, memoryRedis } from './liveCloud';
-import { MODE, STEP_MS, arrive, createState, decide, publicView, replay, setVibe, start, tick, type State } from './liveDay';
+import {
+  MODE,
+  STEP_MS,
+  arrive,
+  createState,
+  decide,
+  lost,
+  pairUp,
+  publicView,
+  replay,
+  setShare,
+  setVibe,
+  start,
+  tick,
+  type State,
+} from './liveDay';
 import { SCENARIOS, STEPS } from '../shared/world';
 import { ZONES } from '../shared/fixture';
 
@@ -90,6 +105,50 @@ describe('demo-ul live: telefonul și jurnalul', () => {
     expect(after.me.arrived).toBe(me.rec!.option.name);
     expect(after.me.zoneId).toBe(me.rec!.option.zoneId);
     expect(s.participants['pid-phone1'].target).toBe(to);
+  }, 120_000);
+
+  it('„Găsește un prieten”: legare cu cod, despărțire, același loc liber pe ambele telefoane, amândoi ajung', () => {
+    const { s, step } = begin();
+    while (!s.view!.pending.length) step();
+    const zone = s.view!.pending.at(-1)!.areaIndex;
+    const [A, B] = ['pid-friend-a', 'pid-friend-b'];
+    setVibe(s, A, 'party');
+    expect(pairUp(s, A, 'ABCD').error).toBe('Pornește întâi partajarea locației.');
+    for (const pid of [A, B]) expect(setShare(s, pid, true)).toEqual({ error: null });
+    expect(pairUp(s, A, 'ZZZZ').error).not.toBeNull();
+    expect(pairUp(s, A, s.participants[A].code!).error).not.toBeNull();
+    expect(pairUp(s, A, s.participants[B].code!)).toEqual({ error: null });
+    expect(pairUp(s, B, s.participants[A].code!).error).toBe('Ai deja un prieten legat.');
+    publicView(s, A);
+    publicView(s, B);
+    expect(decide(s, ZONES[zone].id, true)).toEqual({ error: null });
+    step();
+
+    // Împreună: se văd unul pe altul, fără loc de întâlnire; identitatea prietenului nu ajunge pe telefon.
+    const a0 = publicView(s, A)!;
+    expect(a0.friend).toMatchObject({ share: true, paired: true, friend: { zoneId: a0.me.zoneId }, meet: null });
+    expect(JSON.stringify(a0)).not.toContain(B);
+
+    // A urmează recomandarea și pleacă; la pasul următor, FLOW vede că s-au pierdut și dă același loc la amândoi.
+    expect(arrive(s, A, 'rec')).toEqual({ error: null });
+    for (let k = 0; k < 6 && !publicView(s, A)!.friend.meet; k++) step();
+    const a1 = publicView(s, A)!.friend;
+    const b1 = publicView(s, B)!.friend;
+    expect(a1.meet).not.toBeNull();
+    expect(a1.meet!.why).toBe('auto');
+    expect([b1.meet!.venue, b1.meet!.at]).toEqual([a1.meet!.venue, a1.meet!.at]);
+    expect(s.view!.zones[ZONES.findIndex((z) => z.id === a1.meet!.zoneId)].status).toBe('liber');
+
+    // Fiecare apasă „Am ajuns”; oamenii lor ajung la loc prin motor.
+    for (const pid of [A, B]) expect(arrive(s, pid, 'meet')).toEqual({ error: null });
+    for (let k = 0; k < 24 && !publicView(s, A)!.friend.meet!.found; k++) step();
+    expect(publicView(s, A)!.friend.meet).toMatchObject({ arrived: true, friendArrived: true, found: true });
+    expect(lost(s, A)).toEqual({ error: null });
+    expect(publicView(s, B)!.friend.meet!.why).toBe('button');
+
+    // Partajarea oprită desparte perechea: B nu mai vede nimic despre A.
+    expect(setShare(s, A, false)).toEqual({ error: null });
+    expect(publicView(s, B)!.friend).toMatchObject({ share: true, paired: false, friend: null, meet: null });
   }, 120_000);
 
   it('motorul refăcut din jurnal ajunge la aceeași vedere ca motorul din memorie', () => {

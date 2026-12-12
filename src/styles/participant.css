@@ -648,6 +648,22 @@
 .eyebrow-friend {
   color: var(--gold);
 }
+.fr-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.fr-form .pick-area {
+  flex: 1;
+  min-width: 0;
+}
+.fr-form input {
+  width: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
 .p-shell .rec {
   border: 0;
 }

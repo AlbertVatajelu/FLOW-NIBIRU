@@ -1,6 +1,6 @@
 // Pagina Hartă, /p/harta (10c §4.2; textele: 12 §6.5).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { VIBES, ZONES, zoneById } from '../../shared/fixture';
+import { VIBES, zoneById } from '../../shared/fixture';
 import type { PublicState, RouteView, ZoneId } from '../../shared/types';
 import { venueInfo } from '../../shared/venueInfo';
 import { AREAS, CATS, CAT_LABEL, CAT_SHORT, VENUES, type Cat } from '../../shared/world';
@@ -9,16 +9,11 @@ import { FestivalMap, MapLegend } from '../components/FestivalMap';
 import { StatusChip } from '../components/Status';
 import { anchor, pathTo, type Participant } from './data';
 import { DealCard } from './Deals';
+import { FriendCard } from './Friend';
 import type { Sel } from './ParticipantApp';
 import { Sheet } from './Sheet';
 
 const sheetOpen = () => !!(history.state as { sheet?: boolean } | null)?.sheet;
-
-// Ora + 30 de minute, HH:MM, cu trecere peste miezul nopții.
-function plus30(clock: string): string {
-  const m = (Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)) + 30) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-}
 
 // Mesajul aprobat, cu alternativa ta (vine doar după aprobare).
 function RecCard({
@@ -96,23 +91,6 @@ function RecCard({
   return null;
 }
 
-// Candidații pentru „Ne întâlnim?”: zonele „Liber”, fără „Acces rapid”, întâi după maximul celor două drumuri,
-// la egalitate după suma lor.
-function meetPlaces(state: PublicState, friend: ZoneId) {
-  return state.zones
-    .filter((z) => z.status === 'liber' && !z.id.startsWith('gate'))
-    .map((z) => ({
-      zone: z,
-      mine: pathTo(state.me.zoneId, anchor(z.id)),
-      theirs: pathTo(friend, anchor(z.id)).walkMin,
-    }))
-    .sort(
-      (a, b) =>
-        Math.max(a.mine.walkMin, a.theirs) - Math.max(b.mine.walkMin, b.theirs) ||
-        a.mine.walkMin + a.theirs - (b.mine.walkMin + b.theirs),
-    );
-}
-
 export function MapPage({
   state,
   p,
@@ -139,16 +117,7 @@ export function MapPage({
   const { me } = state;
   const emergency = !!state.emergency;
   const [pad, setPad] = useState(0);
-  // Starea lui „Ne întâlnim?” stă în pagina Hartă, nu în ramă.
-  const [friend, setFriend] = useState<ZoneId>('arena');
-  const [meetIdx, setMeetIdx] = useState<number | null>(null);
-  const [invited, setInvited] = useState(false);
-
-  const clear = useCallback(() => {
-    setSel(null);
-    setMeetIdx(null);
-    setInvited(false);
-  }, [setSel]);
+  const clear = useCallback(() => setSel(null), [setSel]);
 
   // Înapoi închide întâi fișa și abia apoi pleacă de pe hartă.
   useEffect(() => {
@@ -162,7 +131,6 @@ export function MapPage({
   // Alegerea din pagina Hartă: adaugă o intrare „de fișă” în istoric, dacă nu există deja.
   const pick = (s: Exclude<Sel, null>) => {
     if (!sheetOpen()) history.pushState({ sheet: true }, '', location.href);
-    if (s !== 'meet') setMeetIdx(null);
     setSel(s);
   };
   const close = () => {
@@ -171,9 +139,8 @@ export function MapPage({
   };
 
   const offerVisible = !!state.deal && (state.deal.canClaim || !!state.deal.claim);
-  const places = useMemo(() => meetPlaces(state, friend), [state, friend]);
   const meeting = sel === 'meet' && !emergency;
-  const spot = meeting && meetIdx !== null && places.length > 0 ? places[meetIdx % places.length] : null;
+  const meet = state.friend.meet && !state.friend.meet.found ? state.friend.meet : null;
   const venue = typeof sel === 'number' ? VENUES[sel] : null;
 
   // Traseul desenat, în ordinea priorității.
@@ -181,7 +148,7 @@ export function MapPage({
   if (me.help) route = me.help.route;
   else if (venue) route = pathTo(me.zoneId, [venue.x, venue.y]);
   else if (sel === 'offer') route = state.deal?.route ?? null;
-  else if (spot) route = spot.mine;
+  else if (meeting && meet) route = meet.route;
   else if (recRoute && state.rec) route = state.rec.route;
 
   // Cele 6 standuri cele mai apropiate în linie dreaptă de ancora zonei tale.
@@ -210,7 +177,7 @@ export function MapPage({
           picked={venue ? venue.id : null}
           offer={offerVisible ? state.deal!.zoneId : null}
           onOffer={() => pick('offer')}
-          friend={spot ? friend : null}
+          friend={state.friend.friend?.zoneId ?? null}
           pad={pad}
         />
         <div className="fchips" role="group" aria-label="Ce standuri apar pe hartă">
@@ -279,73 +246,21 @@ export function MapPage({
           ) : sel === 'offer' ? (
             <DealCard state={state} p={p} />
           ) : meeting ? (
-            spot ? (
-              <div className="meet" aria-live="polite">
-                <span className="eyebrow eyebrow-friend">Loc de întâlnire · până la {plus30(state.clock)}</span>
-                <h2>{zoneById(spot.zone.id).name}</h2>
-                <p className="rec-meta">
-                  <StatusChip status="liber" /> · {spot.zone.density}% acum
-                </p>
-                <dl className="times">
-                  <div>
-                    <dt>Tu, de la {zoneById(me.zoneId).name}</dt>
-                    <dd>{spot.mine.walkMin} min</dd>
-                  </div>
-                  <div>
-                    <dt>Prietenul, din {zoneById(friend).name}</dt>
-                    <dd>{spot.theirs} min</dd>
-                  </div>
-                </dl>
-                {invited && <p className="rec-note">Invitație trimisă (demonstrativ).</p>}
-                <div className="actions">
-                  <button className="btn btn-primary" disabled={invited} onClick={() => setInvited(true)}>
-                    {invited ? 'Invitație trimisă' : 'Trimite invitația'}
-                  </button>
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      setMeetIdx(meetIdx! + 1);
-                      setInvited(false);
-                    }}
-                  >
-                    Alt loc
-                  </button>
-                </div>
-                <p className="muted small">
-                  Prietenul vede doar locul și ora, după ce acceptă. Pozițiile voastre nu se trimit și nu se păstrează;
-                  invitația dispare la {plus30(state.clock)}. Demonstrativ: zona prietenului e aleasă de tine, nu vine
-                  de pe telefonul lui.
-                </p>
-              </div>
-            ) : (
-              <div className="meet">
-                <h2>Ne întâlnim?</h2>
-                <p className="muted small">Alegi unde e prietenul tău; FLOW propune un loc liber între voi.</p>
-                <label className="pick-area">
-                  Prietenul e în
-                  <select value={friend} onChange={(e) => setFriend(e.target.value as ZoneId)}>
-                    {ZONES.map((z) => (
-                      <option key={z.id} value={z.id}>
-                        {z.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {meetIdx !== null && <p className="muted">Acum nu e nicio zonă liberă.</p>}
-                <button
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setMeetIdx(0);
-                    setInvited(false);
-                  }}
-                >
-                  Propune un loc
-                </button>
-              </div>
-            )
+            <FriendCard state={state} p={p} />
           ) : (
             <>
               {state.results && <ResultsCard results={state.results} />}
+              {meet && !emergency && (
+                <section className="meet" aria-live="polite">
+                  <span className="eyebrow eyebrow-friend">
+                    {meet.why === 'auto' ? 'V-ați pierdut de prieten' : 'Ne-am pierdut'} · de la {meet.at}
+                  </span>
+                  <h2>Întâlnire la {meet.venue}</h2>
+                  <button className="btn btn-primary" onClick={() => pick('meet')}>
+                    Vezi locul și drumul
+                  </button>
+                </section>
+              )}
               {!emergency && <RecCard state={state} p={p} recRoute={recRoute} setRecRoute={setRecRoute} />}
               <p className="here">
                 <span>
@@ -359,7 +274,7 @@ export function MapPage({
                 <>
                   <div className="actions">
                     <button className="btn btn-ghost" onClick={() => pick('meet')}>
-                      Ne întâlnim?
+                      Găsește un prieten
                     </button>
                     <button className="btn btn-ghost" onClick={() => setPickingVibe(true)}>
                       Vibe: {VIBES.find((v) => v.id === me.vibe)?.label ?? 'alege'}

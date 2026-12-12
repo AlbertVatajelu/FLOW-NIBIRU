@@ -920,6 +920,14 @@ ol.recs {
   gap: 8px;
   flex-wrap: wrap;
 }
+.o-controls > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
 .ai-badge {
   font-size: 13px;
   font-weight: 700;
@@ -1049,7 +1057,9 @@ ol.recs {
 /* Regulile comune cu pagina Hartă de pe /p (scrise la etapa 6): .hud-clock select / .pick-area select,
    .pick-area, .place h2, .menu (11 §3.12, §3.14). */
 .hud-clock select,
-.pick-area select {
+.o-controls select,
+.pick-area select,
+.pick-area input {
   min-height: 44px;
   border-radius: 10px;
   border: 1px solid var(--line);
