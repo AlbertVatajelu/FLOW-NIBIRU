@@ -1,0 +1,2 @@
+# Fișierele rămân cu LF și la checkout (core.autocrlf e pornit global): vectorii și CSV-urile se citesc octet cu octet.
+* text=auto eol=lf
