@@ -5,6 +5,7 @@ import { AREAS, COMMERCE, DAYS, ALL_SCENARIOS, PERSONAS, VENUES, dayOf } from '.
 import { SimBadge } from '../components/Status';
 import { alertsInHour, statusesAt, truthAt } from './DayViews';
 import { BalkChannelsCard, ModesCard, ValidatedCard } from './LabCards';
+import { alertExcess } from './labAlerts';
 import { SimLegend, SimMap } from './SimMap';
 
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
@@ -344,10 +345,14 @@ function DosingCard({ run, d, pair }: { run: SimRun; d: DayResult; pair: number 
   const x = d.dosing!;
   const p = run.dosing[pair];
   const c = run.config;
-  const [needed, reached, capped, perAlert, , moved, revenue] = p.rows;
+  const [needed, , capped, perAlert, , moved, revenue] = p.rows;
   const avg = (text: string) => (p.runs > 1 ? `medie pe ${p.runs} rulări: ${text}` : '');
   const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
   const n = d.alerts.length;
+  // PACHET §5: fără „zona sub țintă” (nu spune ce a făcut alerta); excesul cu / fără alertă, unde există ramificarea.
+  const ex = [...(alertExcess(d, c)?.values() ?? [])];
+  const exWith = ex.reduce((s, e) => s + e.with, 0);
+  const exWithout = ex.reduce((s, e) => s + e.without, 0);
   return (
     <div className="card">
       <header className="card-head">
@@ -355,11 +360,13 @@ function DosingCard({ run, d, pair }: { run: SimRun; d: DayResult; pair: number 
         <span className="tag">ținta: sub {c.redirectTarget}% în 15 minute</span>
       </header>
       <dl className="stats">
-        <Kpi
-          label="Zona sub țintă după 15 minute"
-          value={x.needed ? `${x.reached} din ${x.needed}` : '—'}
-          note={join('alerte cu ceva de mutat', avg(`${nf(reached.mean)}% (${nf(reached.min)}–${nf(reached.max)}%)`))}
-        />
+        {ex.length > 0 && (
+          <Kpi
+            label="Exces evitat de o alertă, în 30 min"
+            value={nf(Math.round((exWithout - exWith) / ex.length))}
+            note={`persoane-minut peste 85% în zona ei, medie pe ${ex.length} alerte (${nf(exWith)} cu alertă, ${nf(exWithout)} fără) · simulat`}
+          />
+        )}
         <Kpi
           label="Anunțați"
           value={nf(x.notified)}
@@ -382,9 +389,12 @@ function DosingCard({ run, d, pair }: { run: SimRun; d: DayResult; pair: number 
       </dl>
       <p className="muted small">
         {n - x.needed} din {n} alerte nu aveau nimic de mutat când le-a aprobat operatorul: prognoza coborâse deja sub{' '}
-        {c.redirectTarget}%. Ținta se verifică pe adevărul modelului, la 15 minute. Alertele vin și pe zone care încă nu
-        trecuseră de prag, iar unele nici n-ar fi trecut, deci procentul nu e o rată de succes și nu se compară cu
-        măsurătorile de dinainte de 8.12 seara, făcute la 10 minute. În model urmează sugestia tot{' '}
+        {c.redirectTarget}%. Nu arătăm câte alerte au „atins ținta”: în laborator, cu aceeași zi rulată fără alertă, zona
+        ajungea sub țintă oricum în 62–71% din cazuri, deci cifra nu spune ce a făcut alerta.{' '}
+        {ex.length > 0
+          ? 'Excesul evitat compară, pentru fiecare alertă cu ceva de mutat, aceeași zi rulată cu ea și fără ea.'
+          : 'Excesul cu / fără alertă e calculat doar pentru festival, sămânța 2027, 100.000 de oameni.'}{' '}
+        În model urmează sugestia tot{' '}
         {Math.round(c.followRate * 100)}% din cei anunțați, cât a presupus și planul, deci rezultatul arată doar ce lipsește
         din plan: prea puțini cu aplicația, oameni care continuă să vină și erorile estimării. „Vânzări din sugestii” sunt
         cumpărăturile celor care au urmat-o, la locul spre care au plecat.{' '}
