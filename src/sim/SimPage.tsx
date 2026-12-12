@@ -816,8 +816,8 @@ function RealismCard({ d }: { d: DayResult }) {
         />
         <Kpi
           label="Așteptare la standuri"
-          value={`${one(r.venues.avgWaitMin)} min`}
-          note={`medie, la cei care au stat la coadă · ${nf(r.venues.balked)} au renunțat văzând coada`}
+          value={`${one(r.venues.avgWaitMin)} min estimat la intrare`}
+          note={`~${one(r.venues.joined > 0 ? r.venues.queuePersonMin / r.venues.joined : 0)} min pierdut efectiv (legea lui Little) · simulat · ${nf(r.venues.balked)} au renunțat văzând coada`}
         />
         <Kpi
           label="Toalete"
