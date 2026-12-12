@@ -540,6 +540,25 @@ a.btn-primary {
   background: #fff;
 }
 
+/* ---- Rezultatele din laborator (LabCards.tsx) ---- */
+.lab-row {
+  margin-bottom: 10px;
+}
+.lab-stack {
+  display: flex;
+  overflow: hidden;
+}
+.lab-stack span {
+  height: 100%;
+}
+.lab-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 999px;
+}
+
 /* ---- 11 §3.9 Vibe, recomandare, alerte ---- */
 .vibe-grid {
   display: grid;
