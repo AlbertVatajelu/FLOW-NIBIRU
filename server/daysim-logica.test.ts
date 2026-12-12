@@ -72,6 +72,28 @@ describe('07 · filtrul pe coada standului, θ = 0,5, peste β = 2 (vectors-filt
   }
 });
 
+describe('08 · corecturile planului de alertă F213A/B/C (vectors-final-2027.json)', () => {
+  for (const r of rows('vectors-final-2027.json')) {
+    it(`${r.scenario} ${r.variant}`, () => {
+      const d = day(r.scenario, r.variant);
+      const sent = d.alerts.reduce((t, x) => t + x.notified, 0);
+      const cut = d.alerts.reduce((t, x) => t + x.plan.notify - x.notified, 0);
+      const rates = d.alerts.map((x) => x.planRate);
+      expect([...kpi(d), sent, cut, d.altHiddenByQueue ?? 0, rates[0], rates[rates.length - 1], d.alerts.length]).toEqual([
+        r.crowdedPersonMin,
+        r.balked,
+        r.revenue,
+        r.notificationsSent,
+        r.notificationsCutByList,
+        r.altHiddenByQueue,
+        r.plannerRateFirst,
+        r.plannerRateLast,
+        r.alerts,
+      ]);
+    }, T);
+  }
+});
+
 describe('02 · timpul real la coadă = queuePersonMin / joined (asteptare-2027.json)', () => {
   for (const r of vectorJson('logica-v3/asteptare-2027.json').rows as Row[]) {
     it(`${r.scenario} ${r.variant}`, () => {

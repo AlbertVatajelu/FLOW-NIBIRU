@@ -1094,6 +1094,10 @@ function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolea
           [null, 'oprit'],
           [0.5, 'θ = 0,5: fără alternative cu coada peste jumătate din răbdare'],
         ])}
+        {group('Planul alertei', 'Planul alertei', 'redirectFixes', [
+          [false, 'ca în kit'],
+          [true, 'corectat: zone pe alei, doar cei disponibili, rata estimată din răspunsuri'],
+        ])}
         {group('FLOW îi ține pe oameni departe de', 'Ce zone evită FLOW', 'penalizeBusy', [
           [false, 'zonele „Foarte aglomerat”'],
           [true, 'și zonele „Aglomerat”'],

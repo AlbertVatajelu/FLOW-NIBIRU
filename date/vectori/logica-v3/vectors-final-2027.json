@@ -1,0 +1,148 @@
+{
+ "dataKind": "SYNTHETIC",
+ "engine": "BASELINE-1.0",
+ "source": "runDay, sămânța 2027, 100.000, RunOptions.experimental (vezi howToReproduceInLab)",
+ "population": 100000,
+ "seed": 2027,
+ "howToReproduceInLab": {
+  "b2+ABC": {
+   "flow": true,
+   "experimental": {
+    "sameCategoryBonus": 2,
+    "redirectNetworkDist": true,
+    "reachableEligible": true,
+    "followRateEstimated": true
+   }
+  },
+  "F210AC-t0.5-b2+ABC": {
+   "flow": true,
+   "experimental": {
+    "sameCategoryBonus": 2,
+    "venueWaitFilter": 0.5,
+    "redirectNetworkDist": true,
+    "reachableEligible": true,
+    "followRateEstimated": true
+   }
+  }
+ },
+ "fields": {
+  "crowdedPersonMin": "kpi.crowdedPersonMin",
+  "balked": "realism.venues.balked",
+  "revenue": "kpi.revenue",
+  "notificationsSent": "Σ experimental.plannerRates[].notified",
+  "notificationsCutByList": "experimental.redirectCutByList (plan.notify − trimise; 0 cu F213B)",
+  "altHiddenByQueue": "experimental.altHiddenByQueue",
+  "plannerRateFirst": "rata planificatorului la prima alertă (mediana Beta(2,5; 7,5))",
+  "plannerRateLast": "rata la ultima alertă"
+ },
+ "levels": {
+  "prior": "Beta(2,5; 7,5), cuantila 0,5: nivel D (R-205)",
+  "reachable": "aplicația știe câți utilizatori activi are în zonă: nivel D"
+ },
+ "rows": [
+  {
+   "scenario": "festival",
+   "variant": "b2+ABC",
+   "crowdedPersonMin": 3340050,
+   "balked": 5099,
+   "revenue": 10469416,
+   "notificationsSent": 20085,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 0,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.2576431167690141,
+   "alerts": 22
+  },
+  {
+   "scenario": "festival",
+   "variant": "F210AC-t0.5-b2+ABC",
+   "crowdedPersonMin": 3471515,
+   "balked": 3430,
+   "revenue": 10478021,
+   "notificationsSent": 24388,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 15474,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.2545428463067876,
+   "alerts": 23
+  },
+  {
+   "scenario": "promenada",
+   "variant": "b2+ABC",
+   "crowdedPersonMin": 8455490,
+   "balked": 59697,
+   "revenue": 11931426,
+   "notificationsSent": 55970,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 0,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.24857685576304234,
+   "alerts": 33
+  },
+  {
+   "scenario": "promenada",
+   "variant": "F210AC-t0.5-b2+ABC",
+   "crowdedPersonMin": 8399740,
+   "balked": 57059,
+   "revenue": 11947800,
+   "notificationsSent": 58380,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 15798,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.2503568003458603,
+   "alerts": 32
+  },
+  {
+   "scenario": "rock",
+   "variant": "b2+ABC",
+   "crowdedPersonMin": 4015360,
+   "balked": 6553,
+   "revenue": 10784687,
+   "notificationsSent": 28660,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 0,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.25459840951805246,
+   "alerts": 22
+  },
+  {
+   "scenario": "rock",
+   "variant": "F210AC-t0.5-b2+ABC",
+   "crowdedPersonMin": 3957455,
+   "balked": 5394,
+   "revenue": 10782593,
+   "notificationsSent": 27053,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 9480,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.25335321347073436,
+   "alerts": 23
+  },
+  {
+   "scenario": "headliner",
+   "variant": "b2+ABC",
+   "crowdedPersonMin": 3340050,
+   "balked": 5099,
+   "revenue": 10348198,
+   "notificationsSent": 20085,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 0,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.2576431167690141,
+   "alerts": 22
+  },
+  {
+   "scenario": "headliner",
+   "variant": "F210AC-t0.5-b2+ABC",
+   "crowdedPersonMin": 3471515,
+   "balked": 3430,
+   "revenue": 10357168,
+   "notificationsSent": 24388,
+   "notificationsCutByList": 0,
+   "altHiddenByQueue": 15474,
+   "plannerRateFirst": 0.23287867775885462,
+   "plannerRateLast": 0.2545428463067876,
+   "alerts": 23
+  }
+ ]
+}

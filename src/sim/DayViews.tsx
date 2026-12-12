@@ -445,6 +445,12 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
             aprobată la {a.at}, activă până la {clockOf(a.until)}
           </span>
           <span className="alert-plan">{redirectSummary(a.plan, cfg.redirectTarget, (id) => AREAS[id].short)}</span>
+          {a.reachable !== undefined && a.planRate !== undefined && (
+            <span className="muted small">
+              trimitem la {nf(a.notified)} disponibili (din {nf(a.reachable)} cu aplicația, liberi, în zonă) · acceptare
+              estimată ~{Math.round(a.planRate * 100)}%, din răspunsuri · simulat
+            </span>
+          )}
         </p>
       ))}
       {!groups.length ? (

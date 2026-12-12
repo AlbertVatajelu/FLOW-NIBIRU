@@ -8,6 +8,7 @@ import { networkDistances, type Pt } from '../shared/paths';
 import { createEstimator, sourceBits } from '../shared/estimator';
 import { ALERT_HORIZON, HORIZONS, linear, nextHourBand, scheduleForecast } from '../shared/forecast';
 import { observe } from '../shared/sensors';
+import { R205_PLANNER, initPlanner, observeResponses, plannerRate } from '../shared/planner';
 import {
   AREAS,
   AREA_M2,
@@ -66,6 +67,8 @@ export const TX_CAP = AREAS.map((_, a) => VENUES.reduce((t, v) => (v.area === a 
 const GATE_AT: Pt[] = GATES.map((g) => [AREAS[g].x + AREAS[g].w / 2, AREAS[g].y + AREAS[g].h / 2]);
 // Distanța între zone = între centrele dreptunghiurilor (unități hartă).
 export const AREA_DIST = AREAS.map((a) => AREAS.map((b) => Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2))));
+// 08 (F213A): aceeași distanță, pe alei (centrul zonei proiectat pe rețea, apoi Dijkstra; cel puțin linia dreaptă).
+export const AREA_NET = networkDistances(AREAS.map((a): Pt => [a.x + a.w / 2, a.y + a.h / 2]));
 // Regula ofertei (06 §5), evaluată o dată pe stare: cine vede oferte (după zona omului) și unde pot exista (după zona standului).
 const STATUSES: Status[] = ['liber', 'aglomerat', 'foarte'];
 export const SEES_DEALS = Object.fromEntries(STATUSES.map((st) => [st, dealGate('active', 'liber', st, false).ok])) as Record<Status, boolean>;
@@ -288,6 +291,8 @@ export interface DayAlert {
   followers: number;
   reached: boolean | null;
   etaMin: number | null;
+  reachable?: number; // 08: câți puteau primi alerta (doar cu corecturile)
+  planRate?: number; // 08: rata de acceptare estimată folosită în plan (doar cu corecturile)
 }
 
 export interface Dosing {
@@ -795,6 +800,8 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
   let moved = 0;
   let pushRevenue = 0;
   let altHidden = 0; // 07: alternativele ascunse de filtrul pe coadă
+  // 08 (F213C): planificatorul ratei de acceptare, din nou la fiecare zi.
+  let planner = flow && cfg.redirectFixes ? initPlanner(R205_PLANNER.p0, R205_PLANNER.strength) : null;
   const waitVenues = VENUES.filter((v) => v.cat === 'food' || v.cat === 'cafe').map((v) => v.id);
   const waitSeries: number[][] = [];
 
@@ -917,22 +924,31 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
       const free = AREAS.map((_, b) => ({
         id: b,
         room: b !== a && status[b] === 'liber' && venuesIn[b].some((v) => wOf[v] > 0) ? freeRoom[b] : 0,
-        dist: AREA_DIST[a][b],
+        // 08 (F213A): distanța pe alei între centrele zonelor, nu linia dreaptă.
+        dist: cfg.redirectFixes ? AREA_NET[a][b] : AREA_DIST[a][b],
       }));
+      // Lista de trimitere: cu aplicația, în zonă, liberi, fără sugestie în curs.
+      const list: number[] = [];
+      const fillList = () => {
+        for (let i = 0; i < N; i++) if (state[i] === 1 && adopter[i] && area[i] === a && suggestion[i] === 0) list.push(i);
+      };
+      if (cfg.redirectFixes) fillList();
+      // 08 (F213C): planul folosește rata estimată din răspunsuri; acceptarea rămâne cfg.followRate.
+      const planRate = planner ? plannerRate(planner, R205_PLANNER.q) : cfg.followRate;
       const plan = planRedirect({
         cap: cap[a],
         now: k,
         forecast: (cap[a] * fcPct[a]) / 100,
         target: cfg.redirectTarget,
-        followRate: cfg.followRate,
-        reachable: Math.round(k * cfg.adoption),
+        followRate: planRate,
+        // 08 (F213B): exact câți pot primi alerta, nu round(known · adopție).
+        reachable: cfg.redirectFixes ? list.length : Math.round(k * cfg.adoption),
         free,
       });
       let notified = 0;
       let followers = 0;
       if (plan.notify > 0) {
-        const list: number[] = [];
-        for (let i = 0; i < N; i++) if (state[i] === 1 && adopter[i] && area[i] === a && suggestion[i] === 0) list.push(i);
+        if (!cfg.redirectFixes) fillList();
         notified = Math.min(plan.notify, list.length);
         for (let j0 = 0; j0 < notified; j0++) {
           const j = j0 + Math.floor(rnd(seed ^ PUSH, s, a * 100_000 + j0) * (list.length - j0));
@@ -953,6 +969,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
           freeFrom[i] = s; // decide chiar la acest pas
         }
       }
+      if (planner && notified > 0) planner = observeResponses(planner, followers, notified - followers);
       alerts.push({
         step: s,
         until: s + 6,
@@ -964,6 +981,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         followers,
         reached: null,
         etaMin: etaOf[a],
+        ...(cfg.redirectFixes ? { reachable: list.length, planRate } : {}),
       });
     }
 
