@@ -8,13 +8,16 @@ Starea și sarcinile (importate):
 ## Eficiență
 
 - Pornește de la starea curentă (STATUS, TODO). Nu reconstrui istoricul și nu relua investigații rezolvate.
-- Citește doar ce cere sarcina: fișierul relevant, secțiunea necesară.
+- Fiecare sarcină folosește doar fișierele ei: fișierul relevant, secțiunea necesară. Restul proiectului, arhiva și istoricul conversației nu se recitesc.
 - Caută doar în `src server shared scripts` (sau mai îngust). Niciodată `ls -R`, `du`, `find` sau grep fără cale la rădăcină: `node_modules` le blochează minute întregi.
 - Arhiva se deschide doar când sarcina chiar are nevoie de ea.
 - Fără extinderea scopului, refactorizări nesolicitate, documente sau rapoarte nerugate.
 - Verificare proporțională cu riscul:
   - schimbare vizuală: `npm run typecheck` și o privire în browser; fără build complet, fără recalcularea simulării;
-  - schimbare în `shared/` sau `server/`: testele țintite (`npx vitest run <fișier>`); `npm test` întreg doar când e atinsă logica simulării;
+  - schimbare în `shared/` sau `server/`: doar testul fișierului atins (`npx vitest run <fișier>`), apoi `npm test` dacă schimbarea e mai largă;
+  - `npm run test:sim` doar când se schimbă simularea pe zile (`server/daysim.ts`, `shared/` lume, reguli, prognoză, senzori, estimator);
+  - un test picat nu se rulează din nou la fel: se citește eroarea, se repară, se rulează o singură dată fișierul acela. După a doua cădere, se raportează;
+  - fără teste pentru schimbări de text, stil sau note;
   - build doar pentru producție sau publicare.
 - Un singur server, pornit doar dacă e nevoie. Se opresc doar serverele pornite de tine.
 - Fără subagenți pentru sarcini simple; înainte de orice subagent se întreabă utilizatorul.
@@ -26,7 +29,8 @@ Starea și sarcinile (importate):
 ## Memoria activă
 
 - `CLAUDE.md`: doar reguli permanente. `STATUS.md`: starea (≤ 50 de rânduri). `TODO.md`: sarcinile rămase, în ordine (≤ 50 de rânduri).
-- La finalul unei sarcini: STATUS se actualizează doar dacă starea s-a schimbat, TODO doar dacă e nevoie. Informația depășită se înlocuiește; sarcinile terminate se șterg. Fără jurnal, fără dubluri între fișiere.
+- La finalul unei sarcini se actualizează doar starea la care s-a ajuns: STATUS (dacă s-a schimbat), TODO (dacă e nevoie). Informația depășită se înlocuiește; sarcinile terminate se șterg. Fără jurnal, fără dubluri.
+- În proiect nu se lasă nimic în plus după o sarcină: fără fișiere noi de note, rapoarte, capturi, loguri sau scripturi de o singură folosință. Temporarele stau în scratchpad.
 
 ## Cum vrea utilizatorul să se lucreze
 
@@ -49,7 +53,7 @@ Starea și sarcinile (importate):
   - La pornire, serverul ia rularea implicită din `.cache/sim.json` dacă setările, `shared/` și `server/daysim.ts` nu s-au schimbat (`server/simCache.ts`). Altfel o calculează pe un fir separat (~95 s; prima rulare după ~20 s) și o salvează. Recalculare forțată: se șterge `.cache/`.
   - După schimbări în `server/` sau `shared/` se repornește.
 - Browserul din aplicație: `preview_start` „flow”. `.claude/launch.json` mai are flow-alt (3100/4100), remotion, flow-public (tunelul), flow-prod (`npm start`). Doar una dintre flow, flow-prod și flow-public merge o dată (aceleași porturi).
-- `npm test`: vitest pe `shared/` și `server/` (~40 s). `npm run typecheck`: tsc fără emitere; `scripts/` nu e inclus.
+- Teste (măsurate la 12 decembrie 2026): `npm test` = cele rapide (76 de teste, ~3 s, fără `server/daysim*`); `npm run test:sim` = simularea pe zile față de vectori (34 de teste, ~2,5 min); `npm run test:all` = toate (110 teste, ~2 min 45 s). Toate se opresc la primul eșec (`--bail=1`). `npm run typecheck`: tsc fără emitere; `scripts/` nu e inclus.
   - `scripts/sensibilitate.ts` se verifică cu `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module ESNext --moduleResolution Bundler --skipLibCheck --types node scripts/sensibilitate.ts` și se rulează cu `npx tsx scripts/sensibilitate.ts` (~5 min).
 - `npm run build`: fiecare pagină are pachetul ei (`React.lazy` în `src/main.tsx`; CSS-ul Leaflet se importă acolo primul, pentru ordinea din cascadă). `npm start`: producția, pe 3000 și 4000.
 - `npm run tunel`: build, apoi `tools/cloudflared/cloudflared.exe` (nu se publică) și producția cu linkul public în QR.
