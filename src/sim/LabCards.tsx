@@ -2,6 +2,7 @@
 // și labConfirm.ts.
 import { BALKS_BY_MODE, BALK_CHANNELS, type BalkChannel } from './labBalks';
 import { CONFIRM_1, CONFIRM_SEEDS, type Interval } from './labConfirm';
+import { MODES_2027 } from './labModes';
 
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
 const pct = (v: number) => `${v > 0 ? '+' : ''}${nf(Math.round(v * 10) / 10)}%`;
@@ -11,6 +12,53 @@ const SCENARIO_NAME: Record<string, string> = {
   rock: 'Rock',
   headliner: 'Headliner',
 };
+
+// 01 · Cele 3 moduri ale sugestiilor pe aceeași zi (sămânța 2027), față de aceeași zi fără FLOW.
+export function ModesCard({ scenario }: { scenario: string }) {
+  const rows = MODES_2027.filter((r) => r.scenario === scenario);
+  const A = rows.find((r) => r.variant === 'A');
+  const B = rows.find((r) => r.variant === 'B');
+  if (!A || !B) return null;
+  const vs = (a: number, b: number) => pct(((b - a) / a) * 100);
+  return (
+    <div className="card">
+      <h2>Ce propun sugestiile: 3 moduri, aceeași zi</h2>
+      <p className="muted small">
+        simulat · sămânța 2027 · 100.000 de oameni. Aglomerația și refuzurile față de fără FLOW; vânzările față de FLOW actual
+        (aceeași categorie).
+      </p>
+      <table className="zones">
+        <thead>
+          <tr>
+            <th>Mod</th>
+            <th className="num">Persoane-minute foarte aglomerat</th>
+            <th className="num">Refuzuri la coadă</th>
+            <th className="num">Vânzări (lei)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.variant}>
+              <td>{r.label}</td>
+              <td className="num">
+                {nf(r.crowdedPersonMin)}
+                {r !== A && <span className="muted small"> {vs(A.crowdedPersonMin, r.crowdedPersonMin)}</span>}
+              </td>
+              <td className="num">
+                {nf(r.balked)}
+                {r !== A && <span className="muted small"> {vs(A.balked, r.balked)}</span>}
+              </td>
+              <td className="num">
+                {nf(r.revenue)}
+                {r !== A && r !== B && <span className="muted small"> {vs(B.revenue, r.revenue)}</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 // 04 · Cardul „Validat pe 10 rulări noi”: pe scenariu, media și IC 95% (FLOW actual și bonusul β = 2), linia 0 = fără FLOW.
 export function ValidatedCard() {

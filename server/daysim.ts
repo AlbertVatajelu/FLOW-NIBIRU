@@ -106,6 +106,11 @@ export interface SimConfig {
   prizesPerDay: number;
   penalizeBusy: boolean;
   sameCategory: boolean;
+  // Logica din laborator (pachetul FLOW-logica v1), toate OPRITE implicit: oprite, ziua e cea de azi.
+  sameCategoryBonus: number | null; // 01 (F210C): alternativele 4–5 din orice categorie, +β la scor pentru aceeași; null = kitul
+  venueWaitFilter: number | null; // 07 (F210A): θ; alternativa 4–5 ascunsă dacă așteptarea > θ × toleranța; null = oprit
+  redirectFixes: boolean; // 08 (F213A/B/C): planul alertei pe alei, cu cei disponibili, cu rata estimată
+  targetAvoidForecast: boolean; // 09 (EXP-214 F): nicio zonă-țintă cu prognoza liniară ≥ 60% la +30 min
 }
 
 export const DEFAULT_CONFIG: SimConfig = {
@@ -131,6 +136,10 @@ export const DEFAULT_CONFIG: SimConfig = {
   prizesPerDay: 20000,
   penalizeBusy: false,
   sameCategory: true,
+  sameCategoryBonus: null,
+  venueWaitFilter: null,
+  redirectFixes: false,
+  targetAvoidForecast: false,
 };
 
 // Setările din browser aduse în limite sigure (05 §3): un număr care nu e finit primește valoarea implicită,
@@ -144,7 +153,13 @@ export function clampConfig(raw: unknown): SimConfig {
     const x = Math.min(hi, Math.max(lo, v));
     return round ? Math.round(x) : x;
   };
-  const bool = (k: 'penalizeBusy' | 'sameCategory') => (typeof c[k] === 'boolean' ? (c[k] as boolean) : D[k]);
+  const bool = (k: 'penalizeBusy' | 'sameCategory' | 'redirectFixes' | 'targetAvoidForecast') =>
+    typeof c[k] === 'boolean' ? (c[k] as boolean) : D[k];
+  // null (sau lipsă) = regula oprită; altfel un număr adus în interval.
+  const opt = (k: 'sameCategoryBonus' | 'venueWaitFilter', lo: number, hi: number) => {
+    const v = c[k];
+    return typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null;
+  };
   let mix = D.mix;
   if (Array.isArray(c.mix) && c.mix.length === D.mix.length) {
     const m = c.mix.map((v, k) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : D.mix[k]));
@@ -173,6 +188,10 @@ export function clampConfig(raw: unknown): SimConfig {
     prizesPerDay: num('prizesPerDay', 0, 20000, true),
     penalizeBusy: bool('penalizeBusy'),
     sameCategory: bool('sameCategory'),
+    sameCategoryBonus: opt('sameCategoryBonus', 0, 10),
+    venueWaitFilter: opt('venueWaitFilter', 0, 1),
+    redirectFixes: bool('redirectFixes'),
+    targetAvoidForecast: bool('targetAvoidForecast'),
   };
 }
 
@@ -1052,7 +1071,11 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
       } else {
         for (let k = 0; k < 4; k++) slots[k] = pickCum(cum, off, z(i, base + k));
         if (useFlow) {
-          if (cfg.sameCategory) {
+          if (cfg.sameCategoryBonus !== null) {
+            // 01 (F210C): câte o extragere din zonele libere, din orice categorie (zarurile ramurii „orice loc”).
+            slots[4] = pickCum(cumFree, off, z(i, base + 4));
+            slots[5] = pickCum(cumFree, off, z(i, base + 5));
+          } else if (cfg.sameCategory) {
             if (slots[0] >= 0) {
               const want = vCat[slots[0]];
               for (let q = 0; q < 2; q++) {
@@ -1092,6 +1115,10 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         if (useFlow) {
           if (codes[v] > 0) score += DEAL_BONUS;
           score -= penalty[vArea[v]];
+        }
+        // 01 (F210C): +β pentru alternativa din aceeași categorie cu prima dorință; adunat ultimul (ordinea contează la egalități).
+        if (cfg.sameCategoryBonus !== null && forced < 0 && (k === 4 || k === 5) && slots[0] >= 0 && vCat[v] === vCat[slots[0]]) {
+          score += cfg.sameCategoryBonus;
         }
         if (score > bestScore) {
           bestScore = score;

@@ -4,7 +4,7 @@ import type { DayResult, SimConfig, SimRun, Spread } from '../../server/daysim';
 import { AREAS, COMMERCE, DAYS, ALL_SCENARIOS, PERSONAS, VENUES, dayOf } from '../../shared/world';
 import { SimBadge } from '../components/Status';
 import { alertsInHour, statusesAt, truthAt } from './DayViews';
-import { BalkChannelsCard, ValidatedCard } from './LabCards';
+import { BalkChannelsCard, ModesCard, ValidatedCard } from './LabCards';
 import { SimLegend, SimMap } from './SimMap';
 
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
@@ -131,6 +131,7 @@ function DayView({ run, day, step }: { run: SimRun; day: number; step: number })
       </div>
       {d.flow && <CompareCard run={run} d={d} pair={pair} />}
       {d.flow && d.scenario.id === 'festival' && <BalkChannelsCard />}
+      {d.flow && <ModesCard scenario={d.scenario.id} />}
       {d.flow && <ValidatedCard />}
       {d.est && run.precision && <PrecisionCard run={run} pair={pair} />}
       {d.dosing && run.dosing && <DosingCard run={run} d={d} pair={pair} />}
@@ -962,6 +963,17 @@ function Assumptions({ run }: { run: SimRun }) {
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
+// Comutatorul sugestiilor (01, F210C): kitul, „orice loc” și bonusul β = 2 pentru aceeași categorie.
+const SUGGESTION_MODES: { text: string; sameCategory: boolean; sameCategoryBonus: number | null }[] = [
+  { text: 'aceeași categorie, în zonă liberă', sameCategory: true, sameCategoryBonus: null },
+  { text: 'orice loc din zonă liberă', sameCategory: false, sameCategoryBonus: null },
+  {
+    text: 'orice loc din zonă liberă, cu preferință pentru aceeași categorie (recomandat)',
+    sameCategory: true,
+    sameCategoryBonus: 2,
+  },
+];
+
 function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolean; onRun: (c: SimConfig) => void }) {
   const [c, setC] = useState<SimConfig>(initial);
   const set = <K extends keyof SimConfig>(k: K, v: SimConfig[K]) => setC((o) => ({ ...o, [k]: v }));
@@ -1059,10 +1071,25 @@ function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolea
           ['reducere', `reducere de ${pct(c.discount)}`],
           ['jackpot', 'Jackpot: premiu de la sponsor'],
         ])}
-        {group('Sugestiile FLOW propun', 'Ce propun sugestiile', 'sameCategory', [
-          [true, 'aceeași categorie, în zonă liberă'],
-          [false, 'orice loc din zonă liberă'],
-        ])}
+        <div className="pick-area">
+          <span>Sugestiile FLOW propun</span>
+          <div className="pick" role="group" aria-label="Ce propun sugestiile">
+            {SUGGESTION_MODES.map((m) => {
+              const on = c.sameCategory === m.sameCategory && c.sameCategoryBonus === m.sameCategoryBonus;
+              return (
+                <button
+                  key={m.text}
+                  type="button"
+                  className={on ? 'active' : undefined}
+                  aria-pressed={on}
+                  onClick={() => setC((o) => ({ ...o, sameCategory: m.sameCategory, sameCategoryBonus: m.sameCategoryBonus }))}
+                >
+                  {m.text}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         {group('FLOW îi ține pe oameni departe de', 'Ce zone evită FLOW', 'penalizeBusy', [
           [false, 'zonele „Foarte aglomerat”'],
           [true, 'și zonele „Aglomerat”'],
