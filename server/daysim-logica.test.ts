@@ -1,8 +1,8 @@
 // Logica din laborator (pachetul FLOW-logica v1): pe sămânța 2027, cu 100.000 de oameni, fiecare variantă dă exact cifrele
 // din date/vectori/logica-v3/ (copiate neschimbate din pachet); cu opțiunile oprite, zilele rămân cele de azi.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, runDay, type DayResult, type SimConfig } from './daysim';
-import { ALL_SCENARIOS } from '../shared/world';
+import { KIT_CONFIG, runDay, type DayResult, type SimConfig } from './daysim';
+import { KIT_SCENARIOS } from './vectori-zile';
 import { vectorJson } from './vectori-zile';
 import { MODES_2027 } from '../src/sim/labModes';
 import { ALERT_EXCESS_2027, alertExcess } from '../src/sim/labAlerts';
@@ -37,9 +37,9 @@ const memo = new Map<string, DayResult>();
 function day(scenario: string, variant: string): DayResult {
   const key = `${scenario}|${variant}`;
   if (!memo.has(key)) {
-    const sc = ALL_SCENARIOS.find((s) => s.id === scenario)!;
+    const sc = KIT_SCENARIOS.find((s) => s.id === scenario)!;
     const flow = variant !== 'A';
-    memo.set(key, runDay(sc, { flow, deals: flow, jackpot: false }, { ...DEFAULT_CONFIG, ...VARIANTS[variant] }));
+    memo.set(key, runDay(sc, { flow, deals: flow, jackpot: false }, { ...KIT_CONFIG, ...VARIANTS[variant] }));
   }
   return memo.get(key)!;
 }
@@ -48,9 +48,9 @@ const T = 120_000;
 
 describe('logica v3: opțiunile', () => {
   it('toate sunt oprite implicit; sămânța 2027 și 100.000 de oameni sunt cele implicite', () => {
-    expect([DEFAULT_CONFIG.sameCategoryBonus, DEFAULT_CONFIG.venueWaitFilter]).toEqual([null, null]);
-    expect([DEFAULT_CONFIG.redirectFixes, DEFAULT_CONFIG.targetAvoidForecast]).toEqual([false, false]);
-    expect([DEFAULT_CONFIG.seed, DEFAULT_CONFIG.people]).toEqual([2027, 100000]);
+    expect([KIT_CONFIG.sameCategoryBonus, KIT_CONFIG.venueWaitFilter]).toEqual([null, null]);
+    expect([KIT_CONFIG.redirectFixes, KIT_CONFIG.targetAvoidForecast]).toEqual([false, false]);
+    expect([KIT_CONFIG.seed, KIT_CONFIG.people]).toEqual([2027, 100000]);
   });
 });
 
@@ -106,7 +106,7 @@ describe('09 · prognoza în decizie, peste 01 + 07 + 08 (vectors-fc-2027.json)'
 });
 
 describe('excesul în zonă cu / fără alertă (EXP-215-R208, festival 2027)', () => {
-  const cfg = { seed: DEFAULT_CONFIG.seed, people: DEFAULT_CONFIG.people };
+  const cfg = { seed: KIT_CONFIG.seed, people: KIT_CONFIG.people };
   for (const v of Object.keys(ALERT_EXCESS_2027)) {
     it(`rândurile ${v} sunt exact alertele zilei din aplicație`, () => {
       const map = alertExcess(day('festival', v), cfg);

@@ -1,6 +1,7 @@
 // Pagina Info, /p/info (10c §4.5; textele: 12 §6.7).
 import { useMemo } from 'react';
-import { DAY_LABEL, OPTIONS, VIBES, zoneById } from '../../shared/fixture';
+import { VIBES, ZONES, zoneById } from '../../shared/fixture';
+import { DAY, SCENARIOS, VENUES, clockOf } from '../../shared/world';
 import { ENTRANCES } from '../../shared/mapReal';
 import { HELP } from '../../shared/paths';
 import type { PublicState } from '../../shared/types';
@@ -77,23 +78,25 @@ export function Info({
       <section className="card">
         <div className="card-head">
           <h2>Programul de azi</h2>
-          <span className="tag">{DAY_LABEL}</span>
+          <span className="tag">{SCENARIOS[state.scenario].date}</span>
         </div>
         <ul className="rows">
-          {OPTIONS.map((o) => (
-            <li key={o.id} className="row">
+          {SCENARIOS[state.scenario].events.map((e) => (
+            <li key={e.name} className="row">
               <span className="row-main">
-                <strong>{o.name}</strong>
+                <strong>{e.name}</strong>
                 <span className="muted">
-                  {zoneById(o.zoneId).name}
-                  {o.note ? ` · ${o.note}` : ''}
+                  {ZONES[VENUES.find((v) => v.name === e.venue)!.area].name}
+                  {e.ticketShare !== undefined ? ' · cu bilet' : ''}
                 </span>
               </span>
-              <span className="row-side">{o.time}</span>
+              <span className="row-side">
+                {clockOf((e.start - DAY.start) / DAY.step)} – {clockOf((e.end - DAY.start) / DAY.step)}
+              </span>
             </li>
           ))}
         </ul>
-        <p className="muted small">Programul este cel publicat pe nibiru.net. Orele activităților sunt demo.</p>
+        <p className="muted small">Programul publicat al zilei; scenele sunt puse pe locurile NIBIRU (ipoteză).</p>
       </section>
 
       <section className="card">

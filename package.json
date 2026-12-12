@@ -4,15 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server/index.ts",
+    "dev": "tsx server/dev.ts",
     "test": "vitest run shared server --exclude \"server/daysim*.test.ts\" --bail=1",
     "test:sim": "vitest run server/daysim --bail=1",
     "test:all": "vitest run shared server --bail=1",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "start": "cross-env NODE_ENV=production tsx server/index.ts",
     "harta": "remotion studio remotion/index.ts --port 3001 --no-open",
-    "tunel": "npm run build && node scripts/tunel.mjs",
     "publica": "node scripts/publica.mjs"
   },
   "dependencies": {

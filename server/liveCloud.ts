@@ -1,11 +1,12 @@
-// Demo-ul live pe Vercel (abatere voită de la 04 §9: kitul îl lasă doar pe laptop). Pe Vercel nu există un server
-// pornit tot timpul, deci starea stă în Redis (Upstash, prin REST, cu fetch). La fiecare cerere: se citește starea,
-// se fac pașii scurși de la ultimul pas (o secundă = un pas, ca bucla de pe laptop), se aplică cererea și se scrie
-// doar dacă starea s-a schimbat, cu verificarea versiunii, ca două cereri simultane să nu se suprascrie.
+// Demo-ul live, cu starea în Redis (Upstash, prin REST, cu fetch): pe Vercel nu există un server pornit tot timpul.
+// La fiecare cerere: se citește starea, se aplică cererea și se scrie doar dacă starea s-a schimbat, cu verificarea
+// versiunii, ca două cereri simultane să nu se suprascrie. Ceasul îl avansează doar cererile operatorului: un pas
+// simulat dacă au trecut STEP_MS de la ultimul. Motorul zilei stă în memoria instanței cât timp e același; altfel
+// se reface din jurnalul acțiunilor (e determinist, deci dă aceeași zi).
 import express from 'express';
 import { enrich } from './ai';
-import { aiRequest, applyAi, failAi, invalid, liveRoutes, opsKeyGuard, type LiveStore } from './live';
-import { createState, tick, type Participant, type State } from './sim';
+import { invalid, liveRoutes, opsKeyGuard, type LiveStore } from './live';
+import { STEP_MS, aiRequest, applyAi, createState, failAi, replay, tick, type Engine, type State } from './liveDay';
 
 export type Redis = (cmd: (string | number)[]) => Promise<unknown>;
 
@@ -22,105 +23,136 @@ export function upstash(url: string, token: string): Redis {
   };
 }
 
+// Redis-ul în memorie, pentru lucrul local fără baza din cloud și pentru teste: GET, SET și scriptul CAS.
+export function memoryRedis(): Redis {
+  let value: string | null = null;
+  return async ([cmd, ...args]) => {
+    if (cmd === 'GET') return value;
+    if (cmd === 'DEL') return void (value = null);
+    if (cmd === 'EVAL') {
+      const [, , , v, next] = args;
+      const cur = value === null ? 0 : Number(value.slice(0, value.indexOf('\n')));
+      if (cur !== Number(v)) return 0;
+      value = String(next);
+      return 1;
+    }
+    throw new Error(`memoryRedis: ${String(cmd)}`);
+  };
+}
+
 export const KEY = 'flow:live';
 // Scrie doar dacă versiunea din Redis (începutul valorii, până la primul rând nou) e cea citită.
 export const CAS =
   "local cur = redis.call('GET', KEYS[1]) local v = 0 " +
   "if cur then v = tonumber(string.match(cur, '^(%d+)')) end " +
   "if v ~= tonumber(ARGV[1]) then return 0 end redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3])) return 1";
-// Reset-ul păstrează participanții (03 R16); pe laptop îi ștergea repornirea, aici o stare neschimbată 12 ore expiră.
+// Reset-ul păstrează participanții (03 R16); o stare neschimbată 12 ore expiră.
 export const TTL_S = 12 * 3600;
-// Pasul duce densitățile spre ținte cu cel mult 2 puncte; după ~80 de pași nu mai schimbă nimic. 600 lasă loc din belșug.
-export const MAX_STEPS = 600;
 const ATTEMPTS = 20;
 
 export interface Doc {
   v: number; // versiunea, crește la fiecare scriere
   last: number; // momentul ultimului pas (ms)
-  epoch: number; // crește la Reset: un răspuns AI vechi nu mai scrie în starea nouă (03 R16)
+  epoch: number; // crește la Reset și la pornire: un răspuns AI vechi nu mai scrie în starea nouă (03 R16)
   state: State;
 }
 
 // Conținutul comparat la „s-a schimbat ceva?”: fără versiune și fără momentul ultimului pas.
-export function content(d: Doc): string {
-  return JSON.stringify({ epoch: d.epoch, state: { ...d.state, participants: [...d.state.participants] } });
-}
-
-export function encode(d: Doc): string {
-  return `${d.v}\n${d.last}\n${content(d)}`;
-}
+export const content = (d: Doc) => JSON.stringify({ epoch: d.epoch, state: d.state });
+export const encode = (d: Doc) => `${d.v}\n${d.last}\n${content(d)}`;
 
 export function decode(raw: string | null, now: number): Doc {
   if (raw === null) return { v: 0, last: now, epoch: 0, state: createState() };
   // JSON.stringify nu scrie rânduri noi, deci valoarea are exact trei rânduri.
   const [v, last, json] = raw.split('\n');
-  const c = JSON.parse(json) as {
-    epoch: number;
-    state: Omit<State, 'participants'> & { participants: [string, Participant][] };
-  };
-  return { v: Number(v), last: Number(last), epoch: c.epoch, state: { ...c.state, participants: new Map(c.state.participants) } };
+  const c = JSON.parse(json) as { epoch: number; state: State };
+  // Starea scrisă de versiunea dinainte de unificare (alt format): se pornește de la zero, cu versiunea păstrată pentru CAS.
+  if (!Array.isArray(c.state?.actions)) return { v: Number(v), last: now, epoch: (c.epoch ?? 0) + 1, state: createState() };
+  return { v: Number(v), last: Number(last), epoch: c.epoch, state: c.state };
 }
 
-// Pașii scurși de la ultimul pas. Întoarce datele pentru AI dacă unul dintre pași a creat alerta.
-export function catchUp(d: Doc, now: number): ReturnType<typeof aiRequest> | null {
-  // Înainte de start nu există pași: numărătoarea pornește de la start.
-  if (d.state.phase === 'idle') {
-    d.last = now;
-    return null;
-  }
-  const n = Math.floor((now - d.last) / 1000);
-  if (n <= 0) return null;
-  d.last += n * 1000;
-  let ai: ReturnType<typeof aiRequest> | null = null;
-  for (let i = 0; i < Math.min(n, MAX_STEPS); i++) {
-    if (tick(d.state)) {
-      ai = aiRequest(d.state);
-      d.state.ai = 'pending';
-    }
-  }
-  return ai;
+// Motorul din memorie, cu cheia stării la care a ajuns.
+interface Cached {
+  epoch: number;
+  scenario: number;
+  handover: number;
+  step: number;
+  engine: Engine;
 }
+const fits = (c: Cached | null, d: Doc) =>
+  !!c &&
+  d.state.phase !== 'idle' &&
+  c.epoch === d.epoch &&
+  c.scenario === d.state.scenario &&
+  c.handover === d.state.handover &&
+  c.step === d.state.step &&
+  c.engine.applied <= d.state.actions.length;
 
 const pause = () => new Promise((r) => setTimeout(r, 5 + Math.random() * 20));
 
-async function transact<T>(redis: Redis, now: () => number, fn: (d: Doc) => T) {
-  for (let i = 0; i < ATTEMPTS; i++) {
-    const raw = (await redis(['GET', KEY])) as string | null;
-    const d = decode(raw, now());
-    const before = raw === null ? null : content(d);
-    const ai = catchUp(d, now());
-    const out = fn(d);
-    // Nimic schimbat: nu se scrie (pașii pe o stare care nu se mai schimbă dau tot ea, deci se pot face și mai târziu).
-    if (before !== null && content(d) === before) return { out, ai: null, epoch: d.epoch };
-    if ((await redis(['EVAL', CAS, 1, KEY, d.v, encode({ ...d, v: d.v + 1 }), TTL_S])) === 1) return { out, ai, epoch: d.epoch };
-    await pause();
-  }
-  throw new Error('prea multe scrieri simultane');
-}
-
 export function cloudStore(redis: Redis, now: () => number = Date.now): LiveStore {
-  const run = async <T>(fn: (d: Doc) => T): Promise<T> => {
-    const r = await transact(redis, now, fn);
-    // Alerta tocmai creată: apelul AI se face aici, înainte de răspuns (pe Vercel, după răspuns funcția se poate opri).
+  let cache: Cached | null = null;
+
+  const transact = async <T>(fn: (d: Doc, engine: () => Engine) => T, clock: boolean) => {
+    for (let i = 0; i < ATTEMPTS; i++) {
+      const raw = (await redis(['GET', KEY])) as string | null;
+      const d = decode(raw, now());
+      const before = raw === null ? null : content(d);
+      let eng: Engine | null = null;
+      const engine = () => (eng ??= fits(cache, d) ? cache!.engine : replay(d.state));
+      let ai: ReturnType<typeof aiRequest> | null = null;
+      if (d.state.phase !== 'running') d.last = now();
+      else if (clock && now() - d.last >= STEP_MS) {
+        d.last = now();
+        const fresh = tick(d.state, engine());
+        if (fresh.length) {
+          ai = aiRequest(d.state, fresh[0]);
+          d.state.ai = 'pending';
+        }
+      }
+      const out = fn(d, engine);
+      const keep = () => {
+        if (eng) cache = { epoch: d.epoch, scenario: d.state.scenario, handover: d.state.handover, step: d.state.step, engine: eng };
+      };
+      if (before !== null && content(d) === before) {
+        keep();
+        return { out, ai: null, epoch: d.epoch };
+      }
+      if ((await redis(['EVAL', CAS, 1, KEY, d.v, encode({ ...d, v: d.v + 1 }), TTL_S])) === 1) {
+        keep();
+        return { out, ai, epoch: d.epoch };
+      }
+      // Motorul poate fi trecut de starea scrisă de altcineva: se reface la cererea următoare.
+      if (eng) cache = null;
+      await pause();
+    }
+    throw new Error('prea multe scrieri simultane');
+  };
+
+  const run = async <T>(fn: (d: Doc, engine: () => Engine) => T, clock = false): Promise<T> => {
+    const r = await transact(fn, clock);
+    // Alerta nouă: apelul AI se face aici, înainte de răspuns (pe Vercel, după răspuns funcția se poate opri).
     if (r.ai) {
-      const { input, eligible } = r.ai;
+      const { zone, input } = r.ai;
+      const allowed = input.options.map((o) => o.id);
       let apply: (s: State) => void;
       try {
         const out = await enrich(input);
-        apply = (s) => applyAi(s, out, eligible);
+        apply = (s) => applyAi(s, zone, out, allowed);
       } catch (e) {
         const reason = e instanceof Error ? e.message : String(e);
         console.log(`[FLOW] AI indisponibil, rămânem pe reguli: ${reason}`);
         apply = (s) => failAi(s, reason);
       }
-      await transact(redis, now, (d) => {
-        if (d.epoch === r.epoch && d.state.alert && d.state.ai === 'pending') apply(d.state);
-      });
+      await transact((d) => {
+        if (d.epoch === r.epoch && d.state.ai === 'pending') apply(d.state);
+      }, false);
     }
     return r.out;
   };
+
   return {
-    run: (fn) => run((d) => fn(d.state)),
+    run: (fn, clock) => run((d, engine) => fn(d.state, engine), clock),
     reset: () =>
       run((d) => {
         d.state = createState(d.state.participants);
@@ -138,17 +170,18 @@ function fromEnv(): Redis {
   return upstash(url, token);
 }
 
-// Aplicația funcției Vercel: aceleași rute ca pe laptop, pe o singură adresă (vercel.json trimite aici /api/*).
+// Aplicația demo-ului live, pe o singură adresă (pe Vercel config.json trimite aici /api/*; local, server/dev.ts
+// îi dă Redis-ul în memorie).
 export function cloudApp(redis: Redis = fromEnv()): express.Express {
   const app = express();
   app.use(express.json({ limit: '2kb' }));
   app.use('/api/ops', opsKeyGuard(process.env.OPS_KEY || ''));
   // Adresa din QR: PUBLIC_URL sau adresa pe care a venit cererea (cea principală sau cea de probă).
   const publicP = (req: express.Request) =>
-    (process.env.PUBLIC_URL?.replace(/\/+$/, '') || `https://${req.get('host')}`) + '/p';
+    (process.env.PUBLIC_URL?.replace(/\/+$/, '') || `${req.get('x-forwarded-proto') ?? req.protocol}://${req.get('host')}`) + '/p';
   app.use(liveRoutes(cloudStore(redis), publicP));
   app.use('/api', (err: { type?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    // JSON stricat sau peste 2 KB: ca pe laptop. Altfel e baza Redis: alt mesaj, ca să nu pară vina cererii.
+    // JSON stricat sau peste 2 KB. Altfel e baza Redis: alt mesaj, ca să nu pară vina cererii.
     if (err.type?.startsWith('entity.') || err.type === 'encoding.unsupported') return invalid(res);
     console.log('[FLOW] Demo live, eroare:', err);
     res.status(503).json({ error: 'Demo-ul live nu răspunde acum. Încearcă din nou.' });

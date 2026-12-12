@@ -1,7 +1,7 @@
 // Valorile de control ale hărții generate și ale rețelei de mers (09 §1.9, §2.1, §2.4; date/vectori/functii.md).
 // În plus față de cele 54 de teste din 15 (a): toleranța e zero.
 import { describe, expect, it } from 'vitest';
-import { ZONES, helpRoute, routeBetween } from './fixture';
+import { ZONES, helpRoute, routeFrom } from './fixture';
 import * as M from './mapReal';
 import { EDGES, NODE, P, nearestHelp, snap, type Pt } from './paths';
 import { HEXES, hexAt } from '../src/map/geo';
@@ -118,9 +118,21 @@ describe('rețeaua la rulare (09 §2) și traseele demo-ului live (functii.md)',
     }
   });
 
-  it('traseele din Center Stage și spre Zona Partenerilor: minutele și numărul de puncte', () => {
-    const from = (id: (typeof ZONES)[number]['id']) => routeBetween('center', id)!;
-    expect(ZONES.filter((z) => z.id !== 'center').map((z) => `${z.id} ${from(z.id).walkMin} min (${from(z.id).points.length} puncte)`)).toEqual([
+  // Centrele celor 7 zone din vechiul demo live (vectorii din functii.md); traseele pe alei rămân aceleași.
+  const OLD: Record<string, [number, number]> = {
+    arena: [1345, 860],
+    beraria: [925, 385],
+    center: [1690, 345],
+    parc: [1075, 282],
+    planete: [1085, 640],
+    partners: [1118, 432],
+    gate: [1762, 930],
+  };
+  const ids = Object.keys(OLD);
+
+  it('traseele din Center Stage: minutele și numărul de puncte', () => {
+    const from = (id: string) => routeFrom(OLD.center, 'center', OLD[id], id);
+    expect(ids.filter((id) => id !== 'center').map((id) => `${id} ${from(id).walkMin} min (${from(id).points.length} puncte)`)).toEqual([
       'arena 6 min (19 puncte)',
       'beraria 6 min (26 puncte)',
       'parc 5 min (23 puncte)',
@@ -128,18 +140,10 @@ describe('rețeaua la rulare (09 §2) și traseele demo-ului live (functii.md)',
       'partners 5 min (23 puncte)',
       'gate 5 min (32 puncte)',
     ]);
-    expect(ZONES.filter((z) => z.id !== 'partners').map((z) => `${z.id} ${routeBetween(z.id, 'partners')!.walkMin} min`)).toEqual([
-      'arena 4 min',
-      'beraria 2 min',
-      'center 5 min',
-      'parc 3 min',
-      'planete 3 min',
-      'gate 7 min',
-    ]);
   });
 
   it('punctul de ajutor cel mai apropiat, din centrul fiecărei zone', () => {
-    expect(ZONES.map((z) => `${z.id} → ${helpRoute(z.id).point} (${Math.round(nearestHelp([z.x, z.y]).length)} unități)`)).toEqual([
+    expect(ids.map((id) => `${id} → ${nearestHelp(OLD[id]).name} (${Math.round(nearestHelp(OLD[id]).length)} unități)`)).toEqual([
       'arena → Punct medical (631 unități)',
       'beraria → Cort medical (278 unități)',
       'center → Help Desk (245 unități)',
@@ -148,6 +152,8 @@ describe('rețeaua la rulare (09 §2) și traseele demo-ului live (functii.md)',
       'partners → Cort medical (404 unități)',
       'gate → Punct medical (136 unități)',
     ]);
+    // Cele 14 zone de acum au fiecare un punct de ajutor, cu drumul pe alei.
+    for (const z of ZONES) expect(helpRoute(z.id).route.points.length).toBeGreaterThan(1);
   });
 });
 

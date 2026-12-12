@@ -482,8 +482,10 @@ export interface Scenario {
   date: string;
   about: string;
   events: SimEventDef[];
-  // Doar headliner: valul de ieșire, la sfârșitul evenimentului numit aici.
+  // Valul de ieșire, la sfârșitul evenimentului numit aici (azi doar în scenariile de test).
   exitWave?: { event: string };
+  // Publicul de festival vine și stă mai târziu: minute adăugate la sosirea medie, factor pe durată (implicit 0 și 1).
+  crowd?: { arriveShift: number; stayFactor: number };
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -499,53 +501,37 @@ export const SCENARIOS: Scenario[] = [
       { venue: 'Berăria NIBIRU by Ursus', name: 'Iuly Neamțu', start: at(22), end: at(24), pull: 8, ticketShare: 0.06 },
     ],
   },
+  // Beach, Please! 2026, ziua 3 (sâmbătă, 11 iulie): programul public pe scene și ore, din
+  // infomusic.ro/2026/07/beach-please-2026-program-scene-ore, euronews.ro (programul pe zile) și radioimpuls.ro.
+  // Sfârșitul unui set = începutul următorului. Ipoteze: scenele puse pe locurile NIBIRU (Main Stage → Arena,
+  // Essence → Central Stage, scena DJ → Berăria), sosirea, durata și atracțiile. Atracțiile = ipoteza inițială
+  // (5 de bază, 8/8/10/12 la headlineri, Essence 3, DJ 2) × 0,4: fără bilete pe scene, cu ×1 toată lumea vrea în
+  // Arena și poarta NV ajunge la 219% fără FLOW; cu ×0,4 coboară sub 90%. Seturile de după 03:00 nu intră.
   {
-    id: 'promenada',
-    title: 'Seară fără festival',
-    date: 'Luni, 19 iulie 2027',
-    about: 'Arena este închisă. Tot publicul stă pe Promenadă, iar Smiley cântă la Central Stage la 22:00.',
+    id: 'bp',
+    title: 'Beach, Please! · ziua 3',
+    date: 'Sâmbătă, 11 iulie 2026',
+    about: 'Main Stage cu Inna, B.U.G. Mafia, Quavo și Future (01:20), Essence Stage și scena DJ. Biletul de festival acoperă toate scenele.',
+    crowd: { arriveShift: 90, stayFactor: 1.4 },
     events: [
-      { venue: 'NIBIRU Central Stage', name: 'Smiley', start: at(22), end: at(23), pull: 3 },
-      { venue: 'Berăria NIBIRU by Ursus', name: 'Alex Botea', start: at(22), end: at(24), pull: 8, ticketShare: 0.06 },
-    ],
-  },
-  {
-    id: 'rock',
-    title: 'Weekend de festival rock',
-    date: 'Duminică, 1 august 2027',
-    about: 'Rock Days în Arena de la 18:00, Alex Velea la Central Stage și Tzancă Uraganu la Berărie.',
-    events: [
-      { venue: 'NIBIRU Arena', name: 'Rock Days', start: at(18), end: at(27), pull: 5, ticketShare: 0.3 },
-      { venue: 'NIBIRU Arena', name: 'Rock Days · oră de vârf (ipoteză)', start: at(21, 30), end: at(23, 30), pull: 12, ticketShare: 0.3 },
-      { venue: 'NIBIRU Central Stage', name: 'Alex Velea', start: at(22), end: at(23), pull: 2.2 },
-      { venue: 'Berăria NIBIRU by Ursus', name: 'Tzancă Uraganu', start: at(22), end: at(24), pull: 9, ticketShare: 0.07 },
+      { venue: 'NIBIRU Arena', name: 'Main Stage (Adelin MM, Amuly, Babasha)', start: at(18), end: at(27), pull: 2 },
+      { venue: 'NIBIRU Arena', name: 'Inna', start: at(21), end: at(22, 5), pull: 3.2 },
+      { venue: 'NIBIRU Arena', name: 'B.U.G. Mafia', start: at(22, 5), end: at(23, 25), pull: 3.2 },
+      { venue: 'NIBIRU Arena', name: 'Quavo', start: at(23, 25), end: at(25, 20), pull: 4 },
+      { venue: 'NIBIRU Arena', name: 'Future', start: at(25, 20), end: at(26, 40), pull: 4.8 },
+      { venue: 'NIBIRU Central Stage', name: 'Essence Stage', start: at(17), end: at(27), pull: 1.2 },
+      { venue: 'NIBIRU Central Stage', name: 'Deliric + Silent Strike', start: at(21, 10), end: at(22, 15), pull: 1.6 },
+      { venue: 'Berăria NIBIRU by Ursus', name: 'Scena DJ (Lucas, N’Amour DJ)', start: at(20), end: at(27), pull: 0.8 },
     ],
   },
 ];
 
-// Scenariul 3 (P1-1): exact evenimentele festivalului, plus valul de ieșire de la 00:30. Bază separată.
-export const HEADLINER: Scenario = {
-  id: 'headliner',
-  title: 'Seară cu headliner',
-  date: 'Joi, 15 iulie 2027',
-  about:
-    'Programul din 15 iulie. În plus, la 00:30, când se termină ora de vârf Galaxia, o parte din publicul Arenei pleacă acasă în 30 de minute (ipoteză).',
-  events: SCENARIOS[0].events,
-  exitWave: { event: 'Galaxia · oră de vârf (ipoteză)' },
-};
-
-export const ALL_SCENARIOS: Scenario[] = [...SCENARIOS, HEADLINER];
-
-// Zilele din HUD: 1–3 fără FLOW, 4–6 aceleași cu FLOW, 7–8 headliner fără și cu.
+// Zilele din HUD: fiecare scenariu fără și cu FLOW.
 export const DAYS: { scenario: number; flow: boolean }[] = [
   { scenario: 0, flow: false },
-  { scenario: 1, flow: false },
-  { scenario: 2, flow: false },
   { scenario: 0, flow: true },
+  { scenario: 1, flow: false },
   { scenario: 1, flow: true },
-  { scenario: 2, flow: true },
-  { scenario: 3, flow: false },
-  { scenario: 3, flow: true },
 ];
 
 export const dayOf = (scenario: number, flow: boolean) => DAYS.findIndex((d) => d.scenario === scenario && d.flow === flow);

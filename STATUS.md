@@ -1,25 +1,51 @@
 # FLOW: starea
 
-Copiată la 12 decembrie 2026 din nota de stare de la 17:08. Nimic nu a fost reverificat la copiere.
+12 decembrie 2026, seara. Unificarea e făcută local, necomisă și nepublicată.
 
-## Ce merge
+## Producția
 
-- Etapele 1–12 din 16 sunt gata și verificate: demo-ul live (`/live`, `/p`), harta reală, simularea pe zile, HUD-ul (`/`, `/ops`, `/user`). Bifele capturilor: arhiva, `capturi-noi/VERIFICARE.md`.
-- Din etapa 14: build-ul (`npm run build`), producția (`npm start`), tunelul (`npm run tunel`, verificat prin linkul public), varianta pentru Vercel. Firul simulării merge și în producție.
-- Demo-ul live merge și pe Vercel (abatere voită, cerută de utilizator la 12 decembrie): starea în Redis (Upstash), QR-ul fix `{adresa}/p`. Verificat cap-coadă pe adresa de probă (preview).
-- `npm run test:all`: 110 teste trec (12 decembrie, 17:51). `npm run typecheck`: curat.
-- Etapa 2 a optimizării (12 decembrie, după 17:20): cache-ul rulării de la pornire, pachetele JS pe pagini (fără avertismentul de 500 KB), `.vercelignore` complet, git cu depozit GitHub privat, legat de Vercel (push pe `main` = publicare). `npm run publica` e testat până la adresa de probă, inclusiv.
-- Corecțiile de interfață ale demo-ului live (patch-ul 13, abatere voită) sunt comise pe ramura `flow-logic-v3` (12 decembrie, seara). Verificat local: cele 6 teste de regresie, `npm test` (76), `npm run typecheck`, build-ul de laptop și cel cu `VITE_PAUSE_HIDDEN=1`, fluxul din browser pe o instanță locală (alertă, aprobare, respingere, dublu clic, Reset).
+- https://flow-nibiru.vercel.app, commitul `bd6aa68`: versiunea dinainte de unificare (8 zile, demo-ul live scris de mână, 7 zone). Se schimbă doar la commit + push pe `main`, la cerere.
 
-## Deschis
+## Local (necomis): o singură simulare
 
-- Adresa principală https://flow-nibiru.vercel.app are etapa 2, publicată din GitHub (commitul `a7ed425`, 12 decembrie, 17:38). Verificat: `/`, `/p`, `/live`, `/api/sim` răspund 200, funcția demo-ului live răspunde, paginile se încarcă în browser fără erori.
-- Patch-ul 13 și logica v3 nu sunt în producție: adresa principală are încă `a7ed425`.
-- Ramura `flow-logic-v3` (12 decembrie, seara; urcată pe GitHub, deci și pe adresa de probă Vercel): logica din laborator în simularea pe zile, plus patch-ul 13 și notele. Regulile 01, 07, 08 și 09 sunt opțiuni oprite implicit; afișările 02, 03 și 04; configurația finală e opțiunea recomandată din Configurare; „zona sub țintă” e retrasă (cerut de utilizator, peste kit). Verificat: `npm run test:all` 156/156 (cele 110 vechi neschimbate), apoi `server/daysim-logica.test.ts` complet, 49/49 (vectorii pe sămânța 2027, exact). Pe adresa de probă se văd doar setările implicite (toate regulile noi oprite).
-- Limită cunoscută în demo-ul live: dacă fila participantului stă ascunsă de la Reset până după o nouă aprobare spre aceeași destinație, traseul poate rămâne deschis. Repararea cere o schimbare în server; amânată de utilizator.
-- Tunelul nu e încercat cu telefoane reale.
-- Nu sunt făcute: prezentarea (14 B), Remotion (etapa 13; folderul `remotion/` nu există), `RAPORT-FIDELITATE.md`.
+- **Motorul.** `createDay` (pe pași) în `server/daysim.ts`. Pe el rulează HUD-ul, operatorul și telefoanele.
+- **Configurația.** `DEFAULT_CONFIG` = FINAL+F peste tot. `KIT_CONFIG` (regulile de laborator oprite) rămâne doar pentru vectori.
+- **Cele 4 zile:**
+  - NIBIRU (15 iulie, ca înainte), cu și fără FLOW;
+  - Beach, Please! (ziua 3, 11 iulie 2026, programul public), cu și fără FLOW.
+- **Ipotezele BP** (marcate în `shared/world.ts`):
+  - Main Stage → Arena, Essence → Central Stage, scena DJ → Berăria;
+  - atracțiile sunt × 0,4, ca porțile să nu se blocheze;
+  - sosirea e cu +90 min, iar durata × 1,4.
+  - Cu aceste valori, vârful de public cade la 23:15 (89.475 de oameni), iar Arena e plină până la Future.
+- **Demo-ul live** (`server/liveDay.ts`):
+  - Operatorul alege ziua și ora preluării (implicit 21:00). Până acolo decide regula automată, de acolo aprobă sau respinge el fiecare alertă.
+  - Ceasul face un pas de 5 min la 5 s, doar cât e deschis operatorul.
+  - Fiecare telefon e un om din cei 100.000. Recomandarea vine din planul aprobat, iar „Am ajuns” îl mută prin motor.
+  - Rezultatele compară vârfurile cu aceeași zi fără FLOW.
+  - Starea stă în Redis ca jurnal de acțiuni; motorul se reface din jurnal.
+- **Varianta de laptop a dispărut:**
+  - nu mai există `server/index.ts`, cele două porturi, `npm start`, tunelul sau butonul „Rulează”;
+  - `npm run dev` = `server/dev.ts`, un singur port, cu Redis în memorie.
+- **Ultima verificare (12 decembrie, ~23:45):**
+  - `npm run typecheck` curat; `npm test` 52/52; `npm run test:sim` 89/89 (vectorii la cifră; ziua live fără om și cu aprobare după un pas = ziua cu FLOW din HUD);
+  - după ultimele schimbări din `liveDay.ts`: `daysim-live.test.ts` 7/7 și `liveCloud.test.ts` 7/7; scripturile din `scripts/` trec la tsc;
+  - în browser și pe API:
+    - 4 zile în HUD;
+    - `/live` după Start la 21:00 arată, la om, aceleași cifre pe zone ca ziua 2 din HUD la 20:55;
+    - aprobarea merge;
+    - telefonul a primit omul, recomandarea și „Am ajuns”;
+    - un cod de ofertă a fost revendicat și scanat, iar omul s-a mutat la stand;
+    - rezultatele apar.
+- **Neverificat:** build-ul și funcția pe Vercel (se văd doar la publicare).
 
-## De unde continuăm
+## Limite cunoscute
 
-Modificările pe care le cere utilizatorul în aplicația de acum.
+- **Alertele.** De la 21:00 sunt multe: ~13 la NIBIRU și ~23 la BP, adică una la câteva zeci de secunde reale. Un mod „aprobă automat” ar fi o sarcină nouă.
+- **Zona 110%.** Densitatea afișată are plafonul 110%, care vine din modelul de intrare (`FULL_AT`).
+  - BP fără FLOW: îl ating Arena, Central Stage, Berăria și Food Corner și Fashion Street.
+  - NIBIRU, chiar cu FLOW: îl atinge Food Corner și Fashion Street.
+- **Central Stage la NIBIRU** e goală până la Irina Rimes: scenele atrag doar cu eveniment.
+- **Ce s-a scos:**
+  - vectorii vechiului demo live, din `shared/vectori.test.ts`;
+  - traseele „spre Zona Partenerilor” cu ocolirea mulțimii, din `shared/harta.test.ts`.

@@ -8,14 +8,14 @@ vi.mock('../shared/world', async (orig) => {
   return { ...w, REALISM: false, STYLES: false, AREAS: w.AREAS.map((a) => ({ ...a, cap: a.capBase })) };
 });
 
-const { runDay, DEFAULT_CONFIG } = await import('./daysim');
-const { SCENARIOS, HEADLINER } = await import('../shared/world');
+const { runDay, KIT_CONFIG } = await import('./daysim');
+const { KIT_SCENARIOS } = await import('./vectori-zile');
 
 const NO_FLOW = { flow: false, deals: false, jackpot: false };
 
 describe('modelul de bază M (REALISM și STYLES oprite)', () => {
   it('ziua mică (6.000, festival) pas cu pas și indicatorii', () => {
-    const day = runDay(SCENARIOS[0], NO_FLOW, { ...DEFAULT_CONFIG, people: 6000 });
+    const day = runDay(KIT_SCENARIOS[0], NO_FLOW, { ...KIT_CONFIG, people: 6000 });
     expect(firstDiff(day, csv('zi-6000-festival-fara-flow-model-vechi.csv'))).toBeNull();
     const ref = json('zi-6000-festival-fara-flow-model-vechi-kpi.json');
     expect(day.kpi).toEqual(ref.kpi);
@@ -26,7 +26,7 @@ describe('modelul de bază M (REALISM și STYLES oprite)', () => {
   });
 
   it('vânzările înghețate la 100.000 (08f §1, rândul „fără REALISM”)', () => {
-    const got = [...SCENARIOS, HEADLINER].map((sc) => runDay(sc, NO_FLOW).kpi.revenue);
+    const got = KIT_SCENARIOS.map((sc) => runDay(sc, NO_FLOW, KIT_CONFIG).kpi.revenue);
     expect(got).toEqual([11289233, 12921379, 11656639, 11174820]);
   }, 120_000);
 });

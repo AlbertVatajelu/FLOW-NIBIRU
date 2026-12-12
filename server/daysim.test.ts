@@ -1,22 +1,22 @@
 // Testele simulării pe zile (15 a7) și vectorii zilelor din kit (date/vectori/), pe modelul implicit
 // (REALISM și STYLES pornite).
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, NET, clampConfig, compareDays, runAll, runDay, type DayResult, type SimRun } from './daysim';
+import { DEFAULT_CONFIG, KIT_CONFIG, NET, compareDays, runAll, runDay, type DayResult, type SimRun } from './daysim';
 import { nextStatus, statusOf } from '../shared/rules';
 import type { Status } from '../shared/types';
-import { firstDiff, vectorCsv as csv, vectorJson as json, zileDay } from './vectori-zile';
-import { ALL_SCENARIOS, AREAS, AREA_M2, DAY, DAYS, HEADLINER, PERSONAS, SCENARIOS, STYLE_LIST, VENUES, capFromM2, clockOf, eventPull, walkSpeed } from '../shared/world';
+import { KIT_SCENARIOS, firstDiff, vectorCsv as csv, vectorJson as json, zileDay } from './vectori-zile';
+import { AREAS, AREA_M2, DAY, DAYS, PERSONAS, SCENARIOS, STYLE_LIST, VENUES, capFromM2, clockOf, eventPull, walkSpeed } from '../shared/world';
 
 const NO_FLOW = { flow: false, deals: false, jackpot: false };
 const FLOW_ONLY = { flow: true, deals: false, jackpot: false };
 const DEALS = { flow: true, deals: true, jackpot: false };
-const SMALL = { ...DEFAULT_CONFIG, people: 6000 };
+const SMALL = { ...KIT_CONFIG, people: 6000 };
 const small = runDay(SCENARIOS[0], NO_FLOW, SMALL);
 // Zilele la mărime reală, cu setările implicite, calculate o singură dată (scenariul k = 0…3 și modul).
 const memo = new Map<string, DayResult>();
 const fullDay = (k: number, mode: { flow: boolean; deals: boolean; jackpot: boolean }) => {
   const key = `${k} ${mode.flow} ${mode.deals} ${mode.jackpot}`;
-  if (!memo.has(key)) memo.set(key, runDay([...SCENARIOS, HEADLINER][k], mode));
+  if (!memo.has(key)) memo.set(key, runDay(KIT_SCENARIOS[k], mode, KIT_CONFIG));
   return memo.get(key)!;
 };
 const fullDays = () => [0, 1, 2, 3].map((k) => fullDay(k, NO_FLOW));
@@ -139,8 +139,8 @@ describe('simularea pe zile (15 a7)', () => {
     expect({ mape, coverage, falseAlerts, missedAlerts }).toEqual({ mape: 0, coverage: 100, falseAlerts: 0, missedAlerts: 0 });
     expect(onTruth.est).toBeUndefined();
     // La mărime reală există alerte, deci se verifică și umbra pe adevăr și potrivirea la ±2 pași.
-    const big0 = runDay(SCENARIOS[0], FLOW_ONLY, { ...DEFAULT_CONFIG, sensorNoise: 0 });
-    const bigTruth = runDay(SCENARIOS[0], FLOW_ONLY, { ...DEFAULT_CONFIG, estimator: 'adevar' });
+    const big0 = runDay(SCENARIOS[0], FLOW_ONLY, { ...KIT_CONFIG, sensorNoise: 0 });
+    const bigTruth = runDay(SCENARIOS[0], FLOW_ONLY, { ...KIT_CONFIG, estimator: 'adevar' });
     expect(big0.alerts.length).toBeGreaterThan(0);
     expect(big0.alerts).toEqual(bigTruth.alerts);
     expect(big0.est!.precision).toEqual({ mape: 0, coverage: 100, falseAlerts: 0, missedAlerts: 0, truthAlerts: big0.alerts.length });
@@ -275,43 +275,6 @@ describe('simularea pe zile (15 a7): FLOW în simulare, rulările', () => {
     for (const x of c.minus) expect(x.good).toBe(false);
   }, 120_000);
 
-  it('38. setările din browser sunt aduse în limite', () => {
-    const c = clampConfig({
-      people: 9e9,
-      adoption: -3,
-      discount: 7,
-      seed: NaN,
-      mix: [0, 0, 0, 0, 0, 0],
-      estimator: 'oracol',
-      sensorNoise: 9,
-      exitShare: 3,
-      exitLaneM: 0,
-      stayAccept: 0.9,
-      offers: 'tombola',
-      jackpotUplift: 9,
-      prizeCost: -1,
-      prizesPerDay: 1e9,
-    });
-    expect(c).toMatchObject({
-      people: 150000,
-      adoption: 0,
-      discount: 0.5,
-      seed: 2027,
-      mix: DEFAULT_CONFIG.mix,
-      estimator: 'senzori',
-      sensorNoise: 2,
-      exitShare: 1,
-      exitLaneM: 1,
-      stayAccept: 0.4,
-      offers: 'reducere',
-      jackpotUplift: 2,
-      prizeCost: 0,
-      prizesPerDay: 20000,
-    });
-    expect(clampConfig({ estimator: 'adevar' }).estimator).toBe('adevar');
-    expect(clampConfig(null)).toEqual(DEFAULT_CONFIG);
-  });
-
   it('41. la mărime reală: dozarea și sugestiile alertelor', () => {
     const day = fullDay(0, DEALS);
     let followers = 0;
@@ -333,10 +296,10 @@ describe('simularea pe zile (15 a7): FLOW în simulare, rulările', () => {
   }, 120_000);
 
   it('43. ieșirea: valul doar la headliner; adopție 0 → ziua 8 = ziua 7; coada; culoarul de 1 m', () => {
-    const head = runDay(HEADLINER, NO_FLOW, SMALL);
+    const head = runDay(KIT_SCENARIOS[3], NO_FLOW, SMALL);
     expect(head.exit.wave!.leavers).toBeGreaterThan(0);
     expect(small.exit.wave).toBeUndefined();
-    const head0 = runDay(HEADLINER, DEALS, ADOPT0);
+    const head0 = runDay(KIT_SCENARIOS[3], DEALS, ADOPT0);
     expect(noAlerts(head0)).toEqual(noAlerts(head));
     expect(head0.exit.queue).toEqual(head.exit.queue);
     const flow = runDay(SCENARIOS[0], DEALS, SMALL);
@@ -347,14 +310,14 @@ describe('simularea pe zile (15 a7): FLOW în simulare, rulările', () => {
     });
     expect(flow.exit.queue[flow.exit.queue.length - 1]).toEqual([0, 0]);
     // La 6.000 de oameni coada nu trece de 10 minute (820 la 1 m) înainte de 02:30, deci aici e mărimea reală.
-    const narrow = runDay(SCENARIOS[0], DEALS, { ...DEFAULT_CONFIG, exitLaneM: 1 });
+    const narrow = runDay(SCENARIOS[0], DEALS, { ...KIT_CONFIG, exitLaneM: 1 });
     expect(narrow.exit.stay.offered).toBeGreaterThan(0);
     expect(narrow.exit.stay.accepted).toBeLessThanOrEqual(narrow.exit.stay.offered);
   }, 120_000);
 
   it('44. Jackpot cu 300 de premii, la mărime reală', () => {
     const JACK = { flow: true, deals: true, jackpot: true };
-    const cfg = { ...DEFAULT_CONFIG, prizesPerDay: 300 };
+    const cfg = { ...KIT_CONFIG, prizesPerDay: 300 };
     const day = runDay(SCENARIOS[0], JACK, cfg);
     expect(day.jackpot).toBe(true);
     expect(day.kpi).toMatchObject({ discountCost: 0, prizes: 300, prizeCost: 1500 });
@@ -389,7 +352,7 @@ describe('simularea pe zile (15 a7): FLOW în simulare, rulările', () => {
     expect(flow.kpi.alerts).toBeGreaterThan(0);
     expect(flow.kpi.dealsRedeemed).toBeGreaterThan(0);
     expect(flow.kpi.crowdedPersonMin).toBeLessThan(base.kpi.crowdedPersonMin);
-    const none = runDay(SCENARIOS[0], DEALS, { ...DEFAULT_CONFIG, adoption: 0 });
+    const none = runDay(SCENARIOS[0], DEALS, { ...KIT_CONFIG, adoption: 0 });
     expect(noAlerts(none)).toEqual(noAlerts(base));
   }, 120_000);
 
@@ -412,13 +375,13 @@ describe('simularea pe zile (15 a7): FLOW în simulare, rulările', () => {
     expect(first!.spread.every((s) => s.runs === 1)).toBe(true);
     for (const r of [first!, run]) {
       expect(r.days.map((d) => `${d.scenario.id} ${d.flow}`)).toEqual(
-        DAYS.map((d) => `${ALL_SCENARIOS[d.scenario].id} ${d.flow}`),
+        DAYS.map((d) => `${SCENARIOS[d.scenario].id} ${d.flow}`),
       );
-      expect(r.compare).toHaveLength(4);
-      expect(r.offers).toHaveLength(4);
+      expect(r.compare).toHaveLength(SCENARIOS.length);
+      expect(r.offers).toHaveLength(SCENARIOS.length);
     }
     for (const group of [run.spread, run.precision!, run.dosing, run.forecast, run.exit, run.offers]) {
-      expect(group).toHaveLength(4);
+      expect(group).toHaveLength(SCENARIOS.length);
       for (const s of group) {
         expect(s.runs).toBe(3);
         for (const row of s.rows) {

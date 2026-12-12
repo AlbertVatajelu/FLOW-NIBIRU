@@ -1,6 +1,6 @@
 // Pagina Hartă, /p/harta (10c §4.2; textele: 12 §6.5).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { HOT_ZONE, VIBES, ZONES, zoneById } from '../../shared/fixture';
+import { VIBES, ZONES, zoneById } from '../../shared/fixture';
 import type { PublicState, RouteView, ZoneId } from '../../shared/types';
 import { venueInfo } from '../../shared/venueInfo';
 import { AREAS, CATS, CAT_LABEL, CAT_SHORT, VENUES, type Cat } from '../../shared/world';
@@ -85,10 +85,10 @@ function RecCard({
       </section>
     );
   }
-  if (state.message && me.zoneId !== HOT_ZONE) {
+  if (me.arrived) {
     return (
       <section className="rec rec-done">
-        <h2>Ai ajuns la {zoneById(me.zoneId).name}</h2>
+        <h2>Ai ajuns la {me.arrived}</h2>
         <p className="muted">Mulțumim că ai ales o zonă mai liberă.</p>
       </section>
     );
@@ -100,7 +100,7 @@ function RecCard({
 // la egalitate după suma lor.
 function meetPlaces(state: PublicState, friend: ZoneId) {
   return state.zones
-    .filter((z) => z.status === 'liber' && z.id !== 'gate')
+    .filter((z) => z.status === 'liber' && !z.id.startsWith('gate'))
     .map((z) => ({
       zone: z,
       mine: pathTo(state.me.zoneId, anchor(z.id)),
@@ -349,7 +349,9 @@ export function MapPage({
               {!emergency && <RecCard state={state} p={p} recRoute={recRoute} setRecRoute={setRecRoute} />}
               <p className="here">
                 <span>
-                  Ești la <strong>{zoneById(me.zoneId).name}</strong> · {state.clock}
+                  {state.phase === 'running' && !me.linked
+                    ? 'Îți alegem un om din simulare…'
+                    : <>Ești la <strong>{zoneById(me.zoneId).name}</strong> · {state.clock}</>}
                 </span>
                 <StatusChip status={myZone.status} />
               </p>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attraction, linear, nextHourBand, scheduleForecast } from './forecast';
 import { AREAS, DAY, PERSONAS, SCENARIOS } from './world';
+import { KIT_SCENARIOS } from '../server/vectori-zile';
 
 const MIX = PERSONAS.map((p) => p.share);
 const at = (hh: number, mm = 0) => hh * 60 + mm;
@@ -14,7 +15,7 @@ describe('prognoza (15 a5)', () => {
   });
 
   it('18. atracția pe zone însumează 1 și crește la Arena când începe concertul', () => {
-    const rock = SCENARIOS[2].events;
+    const rock = KIT_SCENARIOS[2].events;
     const a17 = attraction(rock, MIX, at(17));
     const a1815 = attraction(rock, MIX, at(18, 15));
     expect(a17.reduce((t, x) => t + x, 0)).toBeCloseTo(1, 12);

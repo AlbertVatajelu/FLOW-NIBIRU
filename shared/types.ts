@@ -1,34 +1,41 @@
 // Tipurile demo-ului live (05 §1). Numele câmpurilor ajung în JSON și în teste.
 
-export type ZoneId = 'center' | 'arena' | 'beraria' | 'parc' | 'planete' | 'partners' | 'gate';
+// Id-urile celor 14 zone din simularea pe zile (AREAS, shared/world.ts).
+export type ZoneId = string;
 export type Status = 'liber' | 'aglomerat' | 'foarte';
 export type Vibe = 'pop' | 'party' | 'relax' | 'adrenalina';
-export type Phase = 'idle' | 'inflow' | 'redirect' | 'partners_busy' | 'results';
-export type Decision = 'pending' | 'approved' | 'rejected';
+export type Phase = 'idle' | 'running' | 'results';
 export type Source = 'ai' | 'rules';
 export type Trend = 'up' | 'flat' | 'down';
 export type Point = [number, number];
+export type OfferStatus = 'off' | 'active' | 'paused_auto';
 
+// O zonă pe harta demo-ului: dreptunghiul din AREAS (centrul x, y; w, h), cu r = jumătate din latura mică.
 export interface ZoneDef {
   id: ZoneId;
   name: string;
   short: string;
   x: number;
   y: number;
+  w: number;
+  h: number;
   r: number;
   cap: number;
   m2: number;
   labelDir: 'top' | 'bottom' | 'left' | 'right' | 'center';
 }
 
+// density = estimarea văzută de FLOW (%); people = oamenii simulați; forecast = prognoza pe 15 minute (%).
 export interface ZoneState {
   id: ZoneId;
   density: number;
+  people: number;
   status: Status;
   trend: Trend;
-  forecast10: number;
+  forecast: number;
 }
 
+// Un loc din simulare, ca recomandare pe telefon.
 export interface Option {
   id: string;
   name: string;
@@ -50,18 +57,20 @@ export interface RouteView {
 export interface Claim {
   code: string;
   participantId: string;
+  venue: string;
   claimedAt: string;
   scannedAt?: string;
 }
 
+// Datele unei alerte, la momentul în care așteaptă operatorul.
 export interface AlertFacts {
   zoneId: ZoneId;
   density: number;
   slope: number;
-  forecast10: number;
-  eventName: string;
-  eventTime: string;
-  minutesToEvent: number;
+  forecast: number;
+  eventName: string | null;
+  eventTime: string | null;
+  minutesToEvent: number | null;
 }
 
 export interface RedirectPlan<Id = ZoneId> {
@@ -71,13 +80,23 @@ export interface RedirectPlan<Id = ZoneId> {
   split: { id: Id; share: number }[];
 }
 
-export interface Alert {
+// O alertă care așteaptă decizia. queued: decizia dată, aplicată la pasul următor al simulării.
+export interface PendingAlert {
   facts: AlertFacts;
+  since: string;
   summary: string;
   source: Source;
-  decision: Decision;
-  publicMessage: string;
+  queued: 'approve' | 'reject' | null;
+}
+
+// O alertă aprobată, cu planul calculat de motor și ce s-a întâmplat.
+export interface SentAlert {
+  zoneId: ZoneId;
+  at: string;
   plan: RedirectPlan;
+  notified: number;
+  followers: number;
+  open: boolean;
 }
 
 export interface Rec {
@@ -87,17 +106,13 @@ export interface Rec {
   source: Source;
 }
 
-export type OfferStatus = 'off' | 'active' | 'paused_auto';
-
-export interface Offer {
-  status: OfferStatus;
-  pausedReason?: string;
-}
-
+// Vârfurile din zonele cu alertă, de la preluare: rularea live față de aceeași zi fără FLOW (același motor).
 export interface Results {
-  decision: Decision;
-  peakWith: number;
-  peakWithout: number;
+  from: string;
+  to: string;
+  rows: { zoneId: ZoneId; with: number; without: number }[];
+  approved: number;
+  rejected: number;
   claimed: number;
   scanned: number;
   followed: number;
@@ -119,8 +134,10 @@ export interface PublicState {
   simulated: true;
   phase: Phase;
   clock: string;
+  scenario: number;
   zones: ZoneState[];
-  me: { zoneId: ZoneId; vibe: Vibe | null; help: HelpView | null };
+  // linked: telefonul are deja omul lui din simulare; arrived: locul recomandării la care a ajuns.
+  me: { zoneId: ZoneId; vibe: Vibe | null; help: HelpView | null; linked: boolean; arrived: string | null };
   emergency: string | null;
   message: string | null;
   rec: { option: Option; explanation: string; source: Source; route: RouteView } | null;
@@ -141,15 +158,19 @@ export interface OpsState {
   simulated: true;
   phase: Phase;
   clock: string;
+  scenario: number;
+  handover: string;
   zones: ZoneState[];
   emergency: boolean;
-  alert: Alert | null;
+  offers: boolean;
+  pending: PendingAlert[];
+  sent: SentAlert[];
   ai: 'idle' | 'pending' | 'ai' | 'rules';
   aiNote: string | null;
-  recs: Rec[];
-  offer: Offer;
+  deals: { venue: string; zoneId: ZoneId; codes: number }[];
   claims: Claim[];
   participants: number;
+  phones: number;
   help: { pid: string; zoneId: ZoneId; at: string; ack: boolean; point: string }[];
   results: Results | null;
   log: SimEvent[];

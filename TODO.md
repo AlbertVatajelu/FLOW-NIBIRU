@@ -1,12 +1,9 @@
 # FLOW: ce urmează
 
-Ordinea hotărâtă de utilizator:
+Hotărâte de utilizator (12 decembrie 2026), fără ordine stabilită:
 
-1. Acum: modificările utilizatorului în aplicație. Fiecare abatere de la kit: un rând în arhivă, `NOTE-ISTORIC.md`, „Abateri voite”.
-2. Doar la cererea lui: ramura `flow-logic-v3` (patch-ul 13, logica v3, notele) adusă în `main`, adică publicată în producție.
-3. La final, cu kitul din arhivă (se anunță întâi): prezentarea (14 B), Remotion (etapa 13), apoi `RAPORT-FIDELITATE.md`.
+- Unificarea: commit, push și verificarea pe Vercel (după memoria „flow-vercel-publicare”), la cererea lui.
+- Modificările cerute de utilizator în aplicație.
+- Videoul de prezentare (deciziile și locul proiectului: memoria „flow-video-prezentare”).
 
-Fără loc stabilit în ordine:
-
-- Tunelul, încercat cu telefoane reale.
-- Demo-ul live: traseul care rămâne deschis după un Reset ratat cu fila ascunsă (cere un identificator de alertă de la server). Doar la cerere.
+Renunțate: pașii din kit (prezentarea 14 B, Remotion etapa 13, `RAPORT-FIDELITATE.md`) și tunelul (demo-ul merge pe Vercel, cu baza de date).

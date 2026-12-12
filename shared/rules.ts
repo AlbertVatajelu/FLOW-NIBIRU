@@ -1,6 +1,5 @@
 // Regulile mici (06 §2–§7) și textele pe reguli (12 §S2).
 import type {
-  AlertFacts,
   OfferStatus,
   Option,
   RedirectPlan,
@@ -157,7 +156,3 @@ export function redirectSummary<Id>(
   return `~${approx(plan.move)} de redirecționat → sugestie trimisă la ~${approx(plan.notify)}, împărțită: ${parts.join(', ')}.${cap}`;
 }
 
-// Rezumatul pe reguli; aceleași cifre le primește și AI-ul. Numerele ca în JavaScript.
-export function trendSummary(facts: AlertFacts, zoneName: string): string {
-  return `Fluxul spre ${zoneName} crește cu ${facts.slope} pp/min: ${facts.density}% acum, estimare ${facts.forecast10}% în 10 minute. ${facts.eventName} începe la ${facts.eventTime}, peste ${facts.minutesToEvent} min.`;
-}

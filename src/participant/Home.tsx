@@ -1,9 +1,9 @@
 // Pagina Acasă, /p (10c §4.1; textele: 12 §6.4).
 import { useEffect, useRef, useState } from 'react';
-import { DAY_LABEL, OPTIONS, ZONES, routeBetween, zoneById } from '../../shared/fixture';
+import { ZONES, routeBetween, zoneById } from '../../shared/fixture';
 import { MapBuildingsDetailed, MapGroundDetailed } from '../map/NibiruMapDetailed';
 import type { PublicState } from '../../shared/types';
-import type { Cat } from '../../shared/world';
+import { DAY, SCENARIOS, VENUES, clockOf, type Cat } from '../../shared/world';
 import { SimBadge, StatusChip, StatusShape } from '../components/Status';
 import { FlowField } from './FlowField';
 import { Orrery } from './Orrery';
@@ -13,25 +13,17 @@ import { useReveal } from './scroll';
 
 const OSM = 'https://www.openstreetmap.org/copyright';
 
-// Orele se compară în minute, cu orele sub 12 mutate după miezul nopții (ca 00:30 să vină după 23:00).
-function minuteOf(hhmm: string): number | null {
-  const m = /^(\d\d):(\d\d)/.exec(hhmm);
-  if (!m) return null; // „deschis în demo” nu are oră
-  const h = Number(m[1]);
-  return (h < 12 ? h + 24 : h) * 60 + Number(m[2]);
-}
-
 // „Urmează aici”: doar programul din zona omului, cu începutul la ora simulată sau după ea (03 R11).
 function nextHere(state: PublicState) {
   const zone = state.zones.find((z) => z.id === state.me.zoneId)!;
-  if (zone.status !== 'liber' || state.message || state.emergency) return null;
-  const now = minuteOf(state.clock)!;
-  return (
-    OPTIONS.filter((o) => o.zoneId === state.me.zoneId)
-      .map((o) => ({ o, start: minuteOf(o.time) }))
-      .filter((x): x is { o: (typeof OPTIONS)[number]; start: number } => x.start !== null && x.start >= now)
-      .sort((a, b) => a.start - b.start)[0]?.o ?? null
-  );
+  if (state.phase !== 'running' || zone.status !== 'liber' || state.message || state.emergency) return null;
+  const [h, m] = state.clock.split(':').map(Number);
+  const now = (h < 12 ? h + 24 : h) * 60 + m; // orele de după miezul nopții vin după 23:00
+  const area = ZONES.findIndex((z) => z.id === state.me.zoneId);
+  const e = SCENARIOS[state.scenario].events
+    .filter((x) => x.start >= now && VENUES.some((v) => v.name === x.venue && v.area === area))
+    .sort((a, b) => a.start - b.start)[0];
+  return e ? { name: e.name, time: clockOf((e.start - DAY.start) / DAY.step) } : null;
 }
 
 // Cele 5 valuri din subsol: mai lungi, mai înalte și mai stinse spre jos.
@@ -46,7 +38,7 @@ const WAVES = [0, 1, 2, 3, 4].map((k) => {
   return { wl, points, duration: 10 + 4 * k, opacity: 0.7 - 0.12 * k };
 });
 
-const ROUTE = routeBetween('center', 'planete')!;
+const ROUTE = routeBetween('center', 'parc')!;
 // Harta reală de sub drumul de exemplu: doar terenul și construcțiile, desenată o singură dată.
 const LINE_MAP = (
   <svg className="line-map" viewBox="700 150 1230 1065" aria-hidden="true">
@@ -97,7 +89,7 @@ export function Home({
         <div className="grain" />
         <div className="hero-scrim" />
         <div className="hero-copy">
-          <p className="eyebrow">{DAY_LABEL} · NIBIRU, Costinești</p>
+          <p className="eyebrow">{SCENARIOS[state.scenario].date} · NIBIRU, Costinești</p>
           <h1 className="display h-hero">
             <span className="ln">Mergi pe unde</span>
             <span className="ln ln-open">e liber.</span>
@@ -141,7 +133,7 @@ export function Home({
                       Urmează aici: <strong>{next.name}</strong>
                     </span>
                   </span>
-                  <span className="row-side">{next.time.slice(0, 5)}</span>
+                  <span className="row-side">{next.time}</span>
                 </li>
               )}
             </ul>
@@ -220,7 +212,7 @@ export function Home({
             className="line-over"
             viewBox="700 150 1230 1065"
             role="img"
-            aria-label={`Drum pe alei de la Center Stage la Muzeul Planetelor, ${ROUTE.walkMin} minute`}
+            aria-label={`Drum pe alei de la Central Stage la Muzeul Planetelor, ${ROUTE.walkMin} minute`}
           >
             <path className="line-base" d={ROUTE_D} pathLength={1} />
             <path className="line-draw" d={ROUTE_D} pathLength={1} />
@@ -235,13 +227,13 @@ export function Home({
         </div>
         <ol className="line-steps">
           <li data-rv>
-            <b>FLOW vede cât de plină e fiecare zonă.</b> În prototip, aglomerația e simulată.
+            <b>FLOW vede cât de plină e fiecare zonă.</b> În prototip, aglomerația e simulată: tu ești unul dintre cei 100.000 de oameni.
           </li>
           <li data-rv>
             <b>Un om aprobă.</b> Nimic nu ajunge la tine înainte ca operatorul să aprobe mesajul.
           </li>
           <li data-rv>
-            <b>Primești drumul.</b> Pe aleile reale, spre o zonă mai liberă. Aici: de la Center Stage la Muzeul
+            <b>Primești drumul.</b> Pe aleile reale, spre o zonă mai liberă. Aici: de la Central Stage la Muzeul
             Planetelor, {ROUTE.walkMin} minute.
           </li>
         </ol>

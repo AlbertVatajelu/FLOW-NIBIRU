@@ -2,7 +2,7 @@
 // pe pagina Hartă și pe harta mică din Info.
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
-import { ZONES, zoneById } from '../../shared/fixture';
+import { ZONES, inZone, zoneById } from '../../shared/fixture';
 import type { Pt } from '../../shared/paths';
 import { STATUS_LABEL } from '../../shared/rules';
 import type { Point, RouteView, Status, ZoneDef, ZoneId, ZoneState } from '../../shared/types';
@@ -47,10 +47,10 @@ function labelHtml(z: ZoneDef, s: ZoneState, showDensity?: boolean) {
   return `<b><svg class="zl-${s.status}" width="11" height="11" viewBox="-3 -3 6 6" aria-hidden="true">${SHAPE[s.status]}</svg>${z.short}</b><span class="zl-more zl-${s.status}">${more}</span>`;
 }
 
-// Câte puncte are fiecare zonă la 100% (doar desen).
-const DOTS_AT_FULL: Record<ZoneId, number> = { arena: 60, center: 48, beraria: 26, parc: 28, planete: 34, partners: 22, gate: 10 };
-const DOT_AREAS: DotArea[] = ZONES.map((z) => ({ id: z.id, has: (x, y) => Math.hypot(x - z.x, y - z.y) <= z.r }));
-const GATE: Pt = [zoneById('gate').x, zoneById('gate').y];
+// Câte puncte are fiecare zonă la 100%: după mărimea dreptunghiului (doar desen).
+const DOTS_AT_FULL = new Map(ZONES.map((z) => [z.id, Math.max(8, Math.round(Math.sqrt(z.w * z.h) / 3))]));
+const DOT_AREAS: DotArea[] = ZONES.map((z) => ({ id: z.id, has: (x, y) => inZone(z, x, y) }));
+const GATE: Pt = [zoneById('gate_se').x, zoneById('gate_se').y];
 
 export function FestivalMap(props: Props) {
   const { zones, route, me, showDensity, help, onVenue, cat, picked, offer, onOffer, friend, points, pad } = props;
@@ -79,7 +79,7 @@ export function FestivalMap(props: Props) {
       const of = (id: string) => now.find((z) => z.id === id);
       return {
         areas: DOT_AREAS,
-        target: (id) => (of(id) ? Math.round((of(id)!.density / 100) * DOTS_AT_FULL[id as ZoneId]) : null),
+        target: (id) => (of(id) ? Math.round((Math.min(of(id)!.density, 110) / 100) * DOTS_AT_FULL.get(id)!) : null),
         status: (id) => of(id)?.status ?? null,
         gate: GATE,
         radius: 2.7,

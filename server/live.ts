@@ -1,31 +1,29 @@
-// Demo-ul live (04 §5–§6; 07): rutele și pasul AI, comune serverului de pe laptop și funcției de pe Vercel.
-// Starea vine dintr-un depozit: în memorie pe laptop (server/index.ts), în Redis pe Vercel (server/liveCloud.ts).
+// Demo-ul live (04 §5–§6; 07): rutele participantului și ale operatorului. Starea vine din depozitul din
+// server/liveCloud.ts (Redis pe Vercel, Redis în memorie la lucrul local).
 import express from 'express';
-import { HOT_ZONE, VIBES, routeBetween, zoneById } from '../shared/fixture';
-import type { Option } from '../shared/types';
-import type { AiInput, Output } from './ai';
-import type { z } from 'zod';
+import { VIBES } from '../shared/fixture';
 import {
   ackHelp,
   arrive,
   claim,
-  currentEligible,
   decide,
-  next,
+  end,
   opsView,
   publicView,
   setEmergency,
   setHelp,
-  setOffer,
+  setOffers,
   setVibe,
   start,
+  type Engine,
   type Outcome,
   type State,
-} from './sim';
+} from './liveDay';
 
 export interface LiveStore {
-  // Aplică fn pe starea curentă și o păstrează.
-  run<T>(fn: (s: State) => T): Promise<T>;
+  // Aplică fn pe starea curentă și o păstrează. engine() dă motorul zilei la pasul stării (din memorie sau refăcut
+  // din jurnal). Cu tick (doar cererile operatorului), ceasul face mai întâi pasul cuvenit.
+  run<T>(fn: (s: State, engine: () => Engine) => T, tick?: boolean): Promise<T>;
   // Stare nouă; un apel AI început înainte nu mai scrie în ea (03 R16).
   reset(): Promise<void>;
 }
@@ -33,41 +31,8 @@ export interface LiveStore {
 const PID = /^[A-Za-z0-9_-]{6,40}$/;
 const validPid = (v: unknown): v is string => typeof v === 'string' && PID.test(v);
 export const invalid = (res: express.Response, error = 'Cerere invalidă.') => void res.status(400).json({ error });
-// Acțiunile scenariului: 200 cu error = null sau 409 cu motivul.
+// Acțiunile: 200 cu error = null sau 409 cu motivul.
 const reply = (res: express.Response, out: Outcome) => void res.status(out.error ? 409 : 200).json(out);
-
-// Datele pentru AI, luate în clipa alertei (13 §4).
-export function aiRequest(s: State): { input: AiInput; eligible: Option[] } {
-  const eligible = currentEligible(s);
-  return {
-    eligible,
-    input: {
-      facts: s.alert!.facts,
-      zoneName: zoneById(HOT_ZONE).name,
-      vibes: VIBES,
-      options: eligible.map((o) => ({
-        ...o,
-        zoneName: zoneById(o.zoneId).name,
-        walkMin: routeBetween(HOT_ZONE, o.zoneId)!.walkMin,
-      })),
-    },
-  };
-}
-
-export function applyAi(s: State, out: z.infer<typeof Output>, eligible: Option[]) {
-  s.alert!.summary = out.summary;
-  s.alert!.source = 'ai';
-  // Doar id-urile eligibile; un vibe fără recomandare AI validă rămâne cu cea pe reguli.
-  for (const r of out.recs) {
-    if (eligible.some((o) => o.id === r.optionId)) s.recs[r.vibe] = { ...r, source: 'ai' };
-  }
-  s.ai = 'ai';
-}
-
-export function failAi(s: State, reason: string) {
-  s.ai = 'rules';
-  s.aiNote = reason;
-}
 
 // Cheia operatorului: dacă e setată, toate căile /api/ops/* o cer.
 export function opsKeyGuard(key: string): express.RequestHandler {
@@ -79,7 +44,6 @@ export function opsKeyGuard(key: string): express.RequestHandler {
   };
 }
 
-// Rutele participantului și ale operatorului (fără /api/ops/sim/run, care e al simulării pe zile).
 export function liveRoutes(store: LiveStore, publicP: (req: express.Request) => string): express.Router {
   const r = express.Router();
 
@@ -119,25 +83,25 @@ export function liveRoutes(store: LiveStore, publicP: (req: express.Request) => 
     res.status(out.error ? 400 : 200).json(out);
   });
 
-  r.get('/api/ops/state', async (req, res) => void res.json(await store.run((s) => opsView(s, publicP(req)))));
+  r.get('/api/ops/state', async (req, res) => void res.json(await store.run((s) => opsView(s, publicP(req)), true)));
 
   r.post('/api/ops/:action', async (req, res) => {
     const body = req.body ?? {};
-    const act = (fn: (s: State) => Outcome) => store.run(fn).then((out) => reply(res, out));
+    const act = (fn: (s: State, engine: () => Engine) => Outcome) => store.run(fn, true).then((out) => reply(res, out));
     switch (req.params.action) {
       case 'start':
-        return act(start);
-      case 'next':
-        return act(next);
+        return act((s, engine) => start(s, Number(body.scenario ?? 0), Number(body.from ?? 60), engine));
+      case 'end':
+        return act(end);
       case 'reset':
         await store.reset();
         return reply(res, { error: null });
       case 'approve':
-        return act((s) => decide(s, true));
+        return act((s) => decide(s, body.zone, true));
       case 'reject':
-        return act((s) => decide(s, false));
+        return act((s) => decide(s, body.zone, false));
       case 'offer':
-        return act((s) => setOffer(s, body.on === true));
+        return act((s) => setOffers(s, body.on === true));
       case 'emergency':
         return act((s) => setEmergency(s, body.on === true));
       case 'help-ack':

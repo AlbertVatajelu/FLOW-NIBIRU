@@ -1,8 +1,8 @@
 // HUD-ul simulării pe zile (portul 3000): bara cu secțiunile, ceasul comun, încărcarea rulării (10a A2).
 import { useEffect, useState } from 'react';
-import type { SimConfig, SimRun } from '../server/daysim';
-import { ALL_SCENARIOS, DAYS, STEPS, clockOf } from '../shared/world';
-import { call, opsKey } from './api';
+import type { SimRun } from '../server/daysim';
+import { SCENARIOS, DAYS, STEPS, clockOf } from '../shared/world';
+import { call } from './api';
 import { SimBadge } from './components/Status';
 import { DayOps, DayUser, type JackpotStop, type Sos } from './sim/DayViews';
 import { SimPage, type SimStatus } from './sim/SimPage';
@@ -68,21 +68,6 @@ export function Hud() {
     return () => clearInterval(id);
   }, [playing]);
 
-  const startRun = async (config: SimConfig) => {
-    if (status?.static) {
-      setNotice(
-        'Aici se vede doar rularea cu setările implicite, calculată la publicare. Pentru alte setări, rulează FLOW pe laptop (npm run dev).',
-      );
-      return;
-    }
-    try {
-      await call('/api/ops/sim/run', { config }, opsKey());
-      setNotice(null);
-    } catch (e) {
-      setNotice((e as Error).message);
-    }
-  };
-
   return (
     <>
       <nav className="hud" aria-label="Secțiuni FLOW">
@@ -122,7 +107,7 @@ export function Hud() {
               <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
                 {DAYS.map((x, i) => (
                   <option key={i} value={i}>
-                    Ziua {i + 1} · {x.flow ? 'cu FLOW' : 'fără FLOW'} · {ALL_SCENARIOS[x.scenario].title}
+                    Ziua {i + 1} · {x.flow ? 'cu FLOW' : 'fără FLOW'} · {SCENARIOS[x.scenario].title}
                   </option>
                 ))}
               </select>
@@ -146,7 +131,6 @@ export function Hud() {
           setDay={setDay}
           step={step}
           notice={notice}
-          startRun={startRun}
         />
       ) : !run ? (
         <main className="o-gate muted">Se calculează zilele simulate…</main>

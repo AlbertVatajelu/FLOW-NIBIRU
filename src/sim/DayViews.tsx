@@ -9,7 +9,7 @@ import { SENSORS, SOURCE_IDS } from '../../shared/sensors';
 import type { Status } from '../../shared/types';
 import { venueInfo } from '../../shared/venueInfo';
 import {
-  ALL_SCENARIOS,
+  SCENARIOS,
   AREAS,
   CAT_LABEL,
   DAY,
@@ -149,7 +149,7 @@ export function DayOps({ run, day, step, sos, setSos, jackpotStop, setJackpotSto
   const d = run.days[day];
   const cfg = run.config;
   const pair = DAYS[day].scenario;
-  const sc = ALL_SCENARIOS[pair];
+  const sc = SCENARIOS[pair];
   const withFlow = d.flow;
   const seen = seenAt(d, step);
   const status = useMemo(() => statusesAt(d, step, cfg.hysteresis), [d, step, cfg.hysteresis]);
@@ -762,7 +762,7 @@ export function DayUser({ run, day, step, sos, setSos, jackpotStop, setDay }: Us
   const d = run.days[day];
   const cfg = run.config;
   const pair = DAYS[day].scenario;
-  const sc = ALL_SCENARIOS[pair];
+  const sc = SCENARIOS[pair];
   const withFlow = d.flow;
 
   const [who, setWho] = useState(0);

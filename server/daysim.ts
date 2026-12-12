@@ -12,7 +12,7 @@ import { R205_PLANNER, initPlanner, observeResponses, plannerRate } from '../sha
 import {
   AREAS,
   AREA_M2,
-  ALL_SCENARIOS,
+  SCENARIOS,
   CATS,
   CAT_LABEL,
   COMMERCE,
@@ -67,7 +67,7 @@ const A = AREAS.length;
 const GATES = [AREAS.findIndex((a) => a.id === 'gate_nv'), AREAS.findIndex((a) => a.id === 'gate_se')];
 // Ritmul pe zonă = suma ritmurilor standurilor zonei (pentru senzorii caselor; 05 §6 „txCap”).
 export const TX_CAP = AREAS.map((_, a) => VENUES.reduce((t, v) => (v.area === a ? t + COMMERCE[v.cat].rate : t), 0));
-const GATE_AT: Pt[] = GATES.map((g) => [AREAS[g].x + AREAS[g].w / 2, AREAS[g].y + AREAS[g].h / 2]);
+export const GATE_AT: Pt[] = GATES.map((g) => [AREAS[g].x + AREAS[g].w / 2, AREAS[g].y + AREAS[g].h / 2]);
 // Distanța între zone = între centrele dreptunghiurilor (unități hartă).
 export const AREA_DIST = AREAS.map((a) => AREAS.map((b) => Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2))));
 // 08 (F213A): aceeași distanță, pe alei (centrul zonei proiectat pe rețea, apoi Dijkstra; cel puțin linia dreaptă).
@@ -119,7 +119,8 @@ export interface SimConfig {
   targetAvoidForecast: boolean; // 09 (EXP-214 F): nicio zonă-țintă cu prognoza liniară ≥ 60% la +30 min
 }
 
-export const DEFAULT_CONFIG: SimConfig = {
+// Configurația din kit (logica din laborator oprită): doar referința vectorilor, în teste.
+export const KIT_CONFIG: SimConfig = {
   people: 100000,
   adoption: 0.4,
   discount: 0.15,
@@ -148,58 +149,14 @@ export const DEFAULT_CONFIG: SimConfig = {
   targetAvoidForecast: false,
 };
 
-// Setările din browser aduse în limite sigure (05 §3): un număr care nu e finit primește valoarea implicită,
-// restul se limitează la interval, unele se rotunjesc.
-export function clampConfig(raw: unknown): SimConfig {
-  const c = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const D = DEFAULT_CONFIG;
-  const num = (k: keyof SimConfig, lo: number, hi: number, round = false) => {
-    const v = c[k];
-    if (typeof v !== 'number' || !Number.isFinite(v)) return D[k] as number;
-    const x = Math.min(hi, Math.max(lo, v));
-    return round ? Math.round(x) : x;
-  };
-  const bool = (k: 'penalizeBusy' | 'sameCategory' | 'redirectFixes' | 'targetAvoidForecast') =>
-    typeof c[k] === 'boolean' ? (c[k] as boolean) : D[k];
-  // null (sau lipsă) = regula oprită; altfel un număr adus în interval.
-  const opt = (k: 'sameCategoryBonus' | 'venueWaitFilter', lo: number, hi: number) => {
-    const v = c[k];
-    return typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null;
-  };
-  let mix = D.mix;
-  if (Array.isArray(c.mix) && c.mix.length === D.mix.length) {
-    const m = c.mix.map((v, k) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : D.mix[k]));
-    if (m.some((v) => v > 0)) mix = m;
-  }
-  return {
-    people: num('people', 1000, 150000, true),
-    adoption: num('adoption', 0, 1),
-    discount: num('discount', 0, 0.5),
-    dealUplift: num('dealUplift', 1, 2),
-    hysteresis: num('hysteresis', 0, 20, true),
-    operatorDelayMin: num('operatorDelayMin', 0, 30, true),
-    seed: num('seed', 1, 999999, true),
-    runs: num('runs', 1, 10, true),
-    mix,
-    estimator: c.estimator === 'adevar' || c.estimator === 'senzori' ? c.estimator : D.estimator,
-    sensorNoise: num('sensorNoise', 0, 2),
-    followRate: num('followRate', 0.2, 0.35),
-    redirectTarget: c.redirectTarget === 60 || c.redirectTarget === 85 ? c.redirectTarget : D.redirectTarget,
-    exitShare: num('exitShare', 0, 1),
-    exitLaneM: num('exitLaneM', 1, 20),
-    stayAccept: num('stayAccept', 0.2, 0.4),
-    offers: c.offers === 'reducere' || c.offers === 'jackpot' ? c.offers : D.offers,
-    jackpotUplift: num('jackpotUplift', 1, 2),
-    prizeCost: num('prizeCost', 0, 50),
-    prizesPerDay: num('prizesPerDay', 0, 20000, true),
-    penalizeBusy: bool('penalizeBusy'),
-    sameCategory: bool('sameCategory'),
-    sameCategoryBonus: opt('sameCategoryBonus', 0, 10),
-    venueWaitFilter: opt('venueWaitFilter', 0, 1),
-    redirectFixes: bool('redirectFixes'),
-    targetAvoidForecast: bool('targetAvoidForecast'),
-  };
-}
+// Configurația aplicației, aceeași peste tot (HUD, demo-ul live): FINAL+F, logica v3 pornită.
+export const DEFAULT_CONFIG: SimConfig = {
+  ...KIT_CONFIG,
+  sameCategoryBonus: 2,
+  venueWaitFilter: 0.5,
+  redirectFixes: true,
+  targetAvoidForecast: true,
+};
 
 export interface DayMode {
   flow: boolean;
@@ -321,21 +278,25 @@ export const ALERT_MATCH = 2; // o alertă pe estimare se potrivește cu una pe 
 
 // ---- Mașina de alerte (08c §1) ----
 // Pe zonă: până când e publică recomandarea, când va fi aprobată alerta în așteptare (−1 = niciuna),
-// de când are voie o alertă nouă. Întoarce „aprobată acum”.
+// de când are voie o alertă nouă. Întoarce „aprobată acum”. Cu decide (demo-ul live, operator uman), alerta în așteptare
+// nu se aprobă după întârziere, ci după verdictul lui: 0 încă nu, 1 aprobată, 2 respinsă (aceeași pauză, fără plan).
 export function alertMachine(zones: number, delay: number) {
   const until = new Int16Array(zones).fill(-1);
   const approveAt = new Int16Array(zones).fill(-1);
   const pause = new Int16Array(zones).fill(-1);
-  return (z: number, s: number, warn: boolean): boolean => {
+  const step = (z: number, s: number, warn: boolean, decide?: (z: number) => 0 | 1 | 2): boolean => {
     if (approveAt[z] < 0 && until[z] < s && s >= pause[z] && warn) approveAt[z] = s + delay;
-    if (approveAt[z] >= 0 && s >= approveAt[z]) {
-      approveAt[z] = -1;
-      until[z] = s + 6;
-      pause[z] = s + 9;
-      return true;
-    }
-    return false;
+    if (approveAt[z] < 0) return false;
+    const verdict = decide ? decide(z) : s >= approveAt[z] ? 1 : 0;
+    if (verdict === 0) return false;
+    approveAt[z] = -1;
+    pause[z] = s + 9;
+    if (verdict === 2) return false;
+    until[z] = s + 6;
+    return true;
   };
+  // Pasul la care a apărut alerta în așteptare a zonei, −1 dacă nu e niciuna.
+  return Object.assign(step, { pendingSince: (z: number) => (approveAt[z] < 0 ? -1 : approveAt[z] - delay) });
 }
 
 // ---- Măsurarea prognozei și a regulilor de alertă, în ziua fără FLOW (08d §4) ----
@@ -518,7 +479,33 @@ const two = (n: number) => String(n).padStart(2, '0');
 const hm = (min: number) => `${two(Math.floor(min / 60) % 24)}:${two(min % 60)}`;
 const SCENE: Cat = 'scena';
 
+// O zi întreagă dintr-o dată (HUD-ul, testele): motorul pe pași, rulat până la capăt.
 export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAULT_CONFIG): DayResult {
+  const day = createDay(scenario, mode, cfg);
+  while (day.next());
+  return day.result();
+}
+
+// Demo-ul live: de la pasul handover alertele așteaptă operatorul (approve / reject), nu întârzierea fixă.
+export interface LiveControl {
+  handover: number;
+}
+
+// Ce vede demo-ul live după ultimul pas făcut.
+export interface DayView {
+  done: number; // pașii făcuți; ultimul e done − 1
+  zones: { people: number; seen: number; cap: number; status: Status; fc15: number; peak: number }[];
+  pending: { areaIndex: number; since: number }[];
+  alerts: DayAlert[];
+  deals: { venue: number; codes: number }[];
+  agents: { agent: number; area: number; venue: number; point: number }[];
+  offers: boolean;
+  emergency: boolean;
+}
+
+// Motorul pe pași (08b–08e): next() face un pas, result() încheie ziua (o singură dată, după ultimul pas).
+// Fără live, acțiunile de mai jos nu se folosesc și ziua e exact cea de dinainte (vectorii o verifică).
+export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAULT_CONFIG, live?: LiveControl) {
   const N = cfg.people;
   const flow = mode.flow;
   const deals = flow && mode.deals;
@@ -583,6 +570,8 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
   const mixSum = cfg.mix.reduce((t, w) => t + w, 0);
   const lastArrival = DAY.start + 10 * 60; // 02:00
   const arrivalsAt: number[][] = Array.from({ length: STEPS }, () => []);
+  const shift = scenario.crowd?.arriveShift ?? 0;
+  const stayF = scenario.crowd?.stayFactor ?? 1;
   for (let i = 0; i < N; i++) {
     let r = z(i, STATIC) * mixSum;
     let p = 0;
@@ -593,9 +582,9 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
     persona[i] = p;
     const P = PERSONAS[p];
     const bell = z(i, STATIC + 1) + z(i, STATIC + 2) + z(i, STATIC + 3) - 1.5;
-    const am = Math.min(Math.max(P.arrive + bell * 110, DAY.start), lastArrival);
+    const am = Math.min(Math.max(P.arrive + shift + bell * 110, DAY.start), lastArrival);
     arrive[i] = Math.floor((am - DAY.start) / DAY.step);
-    leave[i] = Math.min(STEPS, Math.ceil((am + P.stay * (0.6 + 0.8 * z(i, STATIC + 4)) - DAY.start) / DAY.step));
+    leave[i] = Math.min(STEPS, Math.ceil((am + P.stay * stayF * (0.6 + 0.8 * z(i, STATIC + 4)) - DAY.start) / DAY.step));
     budget[i] = P.budget * (0.6 + 0.8 * z(i, STATIC + 5));
     if (STYLES) {
       const rs = z(i, STATIC + 40);
@@ -843,8 +832,24 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
     return -1;
   };
 
-  for (let s = 0; s < STEPS; s++) {
+  // Demo-ul live: verdictele operatorului, comutatoarele, oamenii legați de telefoane și unde vor să meargă.
+  const verdicts = new Uint8Array(A);
+  const decide = (a: number) => {
+    const v = verdicts[a] as 0 | 1 | 2;
+    verdicts[a] = 0;
+    return v;
+  };
+  let offersOn = true;
+  let emergency = false;
+  const linked = new Uint8Array(N);
+  const goTo = new Int16Array(N).fill(-1);
+  const phones: number[] = [];
+
+  let s = 0;
+  const next = (): boolean => {
+    if (s >= STEPS) return false;
     const m = DAY.start + s * DAY.step;
+    const human = live !== undefined && s >= live.handover;
 
     // 3.1 Valul de ieșire.
     if (s === waveStep) {
@@ -874,7 +879,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         const slope = (d - dens2[a]) / 2;
         const eta = slope > 0 ? Math.ceil((85 - d) / slope) * 5 : Infinity;
         etaOf[a] = d >= 85 ? 0 : eta <= 15 ? eta : null;
-        if (machine(a, s, statusOf(Math.max(d, fcPct[a])) === 'foarte')) {
+        if (machine(a, s, statusOf(Math.max(d, fcPct[a])) === 'foarte', human ? decide : undefined)) {
           approvedNow.push(a);
           estAlertSteps[a].push(s);
         }
@@ -895,6 +900,8 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
     for (let v = 0; v < V; v++) {
       dealOn[v] =
         deals &&
+        offersOn &&
+        !emergency &&
         COMMERCE[vCat[v]].deals &&
         STAND_OK[status[vArea[v]]] &&
         servedPrev[v] < rate[v] * 0.5 &&
@@ -945,7 +952,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
       // Lista de trimitere: cu aplicația, în zonă, liberi, fără sugestie în curs.
       const list: number[] = [];
       const fillList = () => {
-        for (let i = 0; i < N; i++) if (state[i] === 1 && adopter[i] && area[i] === a && suggestion[i] === 0) list.push(i);
+        for (let i = 0; i < N; i++) if (state[i] === 1 && adopter[i] && area[i] === a && suggestion[i] === 0 && !linked[i]) list.push(i);
       };
       if (cfg.redirectFixes) fillList();
       // 08 (F213C): planul folosește rata estimată din răspunsuri; acceptarea rămâne cfg.followRate.
@@ -962,7 +969,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
       });
       let notified = 0;
       let followers = 0;
-      if (plan.notify > 0) {
+      if (plan.notify > 0 && !emergency) {
         if (!cfg.redirectFixes) fillList();
         notified = Math.min(plan.notify, list.length);
         for (let j0 = 0; j0 < notified; j0++) {
@@ -1075,17 +1082,21 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         freeFrom[i] = s; // ia o decizie chiar în acest pas
       }
       if (freeFrom[i] > s) continue;
+      // Omul de pe telefon (demo-ul live) nu decide singur: doar locul ales de participant.
+      const phone = goTo[i];
+      if (linked[i] && phone < 0) continue;
+      goTo[i] = -1;
 
       // 4.2 O decizie.
       const d = decisions[i];
       decisions[i] = d + 1;
       const base = 16 * d;
-      const useFlow = flow && adopter[i] === 1;
+      const useFlow = flow && adopter[i] === 1 && !emergency;
       const forced = suggestion[i] - 1; // zona primită de la o alertă, −1 = niciuna
       suggestion[i] = 0;
 
       // 4.3 Toaleta (REALISM, fără sugestie în curs).
-      if (REALISM && forced < 0 && (drinks[i] >= TOILETS.afterDrinks || s - lastToilet[i] >= TOILETS.everyMin / DAY.step)) {
+      if (REALISM && forced < 0 && phone < 0 && (drinks[i] >= TOILETS.afterDrinks || s - lastToilet[i] >= TOILETS.everyMin / DAY.step)) {
         const wait = (Math.max(0, toiletQ + toiletIn + 1 - toiletCap) / toiletCap) * 5;
         toiletIn++;
         drinks[i] = 0;
@@ -1101,7 +1112,8 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
       const p = persona[i];
       const off = p * V;
       const slots = [-1, -1, -1, -1, -1, -1, -1];
-      if (forced >= 0) {
+      if (phone >= 0) slots[0] = phone;
+      else if (forced >= 0) {
         slots[4] = pickIn(forced, off, z(i, base + 4));
         slots[5] = pickIn(forced, off, z(i, base + 5));
       } else {
@@ -1354,180 +1366,246 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         estSeries.push(out.map((e) => [Math.round(e.estimate), Math.round(e.low), Math.round(e.high), sourceBits(e.sources)]));
       }
     } else seenSeries.push(Array.from(count));
-  }
-
-  // 6.4 Închiderea, la 03:00: toți cei rămași pleacă, cu numărătorile de la sfârșitul pasului 131.
-  for (let i = 0; i < N; i++) if (state[i] === 1) depart(i, STEPS, false);
-  for (let s = STEPS; s < END && (exitQ[0] > 0 || exitQ[1] > 0 || lastExitArr >= s); s++) {
-    for (let g = 0; g < 2; g++) exitQ[g] = Math.max(0, exitQ[g] + exitArr[s * 2 + g] - exitPerStep);
-    exitSeries.push([...exitQ]);
-  }
-
-  // ---- Rezultatul ----
-  const peopleP = new Int32Array(PERSONAS.length);
-  const peopleS = new Int32Array(STYLE_LIST.length);
-  for (let i = 0; i < N; i++) {
-    peopleP[persona[i]]++;
-    peopleS[style[i]]++;
-  }
-  const exitPeak = Math.max(...exitSeries.map((r) => Math.max(...r)));
-  const exit: ExitResult = {
-    capPerMin,
-    queue: exitSeries.map((r) => r.map(Math.round)),
-    peakQueue: Math.round(exitPeak),
-    peakWaitMin: round1(exitPeak / capPerMin),
-    queuePersonMin: Math.round(exitSeries.reduce((t, r) => t + (r[0] + r[1]) * 5, 0)),
-    clearedAt: clockOf(exitSeries.length),
-    stay: { offered: stayOffered, accepted: stayAcceptedN, revenue: Math.round(stayRevenue) },
+    s++;
+    return true;
   };
-  if (waveEvent) {
-    exit.wave = {
-      at: clockOf(waveStep),
-      leavers,
-      salesAfter: revenueSeries[Math.min(STEPS - 1, waveStep + 11)] - revenueSeries[waveStep - 1],
-    };
-  }
 
-  const result: DayResult = {
-    scenario: { id: scenario.id, title: scenario.title, date: scenario.date, about: scenario.about },
-    flow: mode.flow,
-    deals: mode.deals,
-    jackpot: mode.jackpot,
-    people: N,
-    areaSeries,
-    dealsAt: flow ? dealsAt : areaSeries.map(() => []),
-    revenueSeries,
-    lostSeries,
-    kpi: {
-      peakPresent,
-      revenue: Math.round(revenue),
-      gross: Math.round(gross),
-      transactions,
-      lostSales,
-      lostValue: Math.round(lostValue),
-      wastedTrips: wasted,
-      crowdedPersonMin,
-      crossings: crossingsOf(areaSeries).length,
-      avgWalkM: Math.round(meters / N),
-      dealsRedeemed: jackpot ? prizes : dealsUsed,
-      discountCost: Math.round(discountCost),
-      prizes,
-      prizeCost: prizes * cfg.prizeCost,
-      alerts: alerts.length,
-    },
-    areas: AREAS.map((a, k) => ({
-      id: a.id,
-      name: a.name,
-      cap: cap[k],
-      peak: Math.round((peak[k] / cap[k]) * 100),
-      peakAt: clockOf(peakStep[k]),
-      minAglomerat: minAgl[k],
-      minFoarte: minFoarte[k],
-    })),
-    byCat: CATS.map((c) => {
-      const vs = VENUES.filter((v) => v.cat === c).map((v) => v.id);
-      const sum = (x: ArrayLike<number>) => vs.reduce((t, v) => t + x[v], 0);
-      return { cat: c, label: CAT_LABEL[c], visits: sum(visits), revenue: Math.round(sum(revV)), transactions: sum(txV), lost: sum(lostV) };
-    }),
-    venues: VENUES.map((v) => ({
-      id: v.id,
-      visits: visits[v.id],
-      revenue: Math.round(revV[v.id]),
-      transactions: txV[v.id],
-      lost: lostV[v.id],
-    })),
-    byPersona: PERSONAS.map((P, k) => ({
-      id: P.id,
-      name: P.name,
-      people: peopleP[k],
-      revenue: Math.round(revP[k]),
-      avgSpend: Math.round(revP[k] / peopleP[k]),
-    })),
-    events: events.map((e, k) => ({ name: e.name, venue: e.venue, time: `${hm(e.start)} – ${hm(e.end)}`, peak: evPeak[k] })),
-    alerts,
-    exit,
-  };
-  if (!mode.flow) result.forecast = scoreForecasts(areaSeries, seenSeries, totals, events, cfg);
-  if (flow) {
-    // 08c §2.5 „Ținta atinsă”, pe adevăr, la pasul s + 2, dacă planul avea ceva de mutat și pasul e în zi.
-    for (const al of alerts) {
-      const t = al.step + 2;
-      if (al.plan.move > 0 && t < STEPS) al.reached = areaSeries[t][al.areaIndex] < (cap[al.areaIndex] * cfg.redirectTarget) / 100;
+  const result = (): DayResult => {
+    // 6.4 Închiderea, la 03:00: toți cei rămași pleacă, cu numărătorile de la sfârșitul pasului 131.
+    for (let i = 0; i < N; i++) if (state[i] === 1) depart(i, STEPS, false);
+    for (let s = STEPS; s < END && (exitQ[0] > 0 || exitQ[1] > 0 || lastExitArr >= s); s++) {
+      for (let g = 0; g < 2; g++) exitQ[g] = Math.max(0, exitQ[g] + exitArr[s * 2 + g] - exitPerStep);
+      exitSeries.push([...exitQ]);
     }
-    result.dosing = {
-      needed: alerts.filter((x) => x.reached !== null).length,
-      reached: alerts.filter((x) => x.reached === true).length,
-      capped: alerts.filter((x) => x.plan.capped !== null).length,
-      notified: alerts.reduce((t, x) => t + x.notified, 0),
-      followers: alerts.reduce((t, x) => t + x.followers, 0),
-      moved,
-      pushRevenue: Math.round(pushRevenue),
+
+    // ---- Rezultatul ----
+    const peopleP = new Int32Array(PERSONAS.length);
+    const peopleS = new Int32Array(STYLE_LIST.length);
+    for (let i = 0; i < N; i++) {
+      peopleP[persona[i]]++;
+      peopleS[style[i]]++;
+    }
+    const exitPeak = Math.max(...exitSeries.map((r) => Math.max(...r)));
+    const exit: ExitResult = {
+      capPerMin,
+      queue: exitSeries.map((r) => r.map(Math.round)),
+      peakQueue: Math.round(exitPeak),
+      peakWaitMin: round1(exitPeak / capPerMin),
+      queuePersonMin: Math.round(exitSeries.reduce((t, r) => t + (r[0] + r[1]) * 5, 0)),
+      clearedAt: clockOf(exitSeries.length),
+      stay: { offered: stayOffered, accepted: stayAcceptedN, revenue: Math.round(stayRevenue) },
     };
-    result.waits = { venues: waitVenues, series: waitSeries };
-    if (jackpot) result.prizeSeries = prizeSeries;
-    if (cfg.venueWaitFilter !== null) result.altHiddenByQueue = altHidden;
-  }
-  if (onSensors) {
-    // Alertele pe estimare fără nicio alertă pe adevăr în aceeași zonă la cel mult 2 pași (și invers).
-    const unmatched = (from: number[][], to: number[][]) =>
-      from.reduce((n, steps, a) => n + steps.filter((s) => !to[a].some((u) => Math.abs(u - s) <= ALERT_MATCH)).length, 0);
-    result.est = {
-      series: estSeries,
-      precision: {
-        mape: precErr.length ? round1((precErr.reduce((t, x) => t + x, 0) / precErr.length) * 100) : 0,
-        coverage: precErr.length ? round1((precCovered / precErr.length) * 100) : 0,
-        falseAlerts: unmatched(estAlertSteps, truthAlertSteps),
-        missedAlerts: unmatched(truthAlertSteps, estAlertSteps),
-        truthAlerts: truthAlertSteps.reduce((n, x) => n + x.length, 0),
+    if (waveEvent) {
+      exit.wave = {
+        at: clockOf(waveStep),
+        leavers,
+        salesAfter: revenueSeries[Math.min(STEPS - 1, waveStep + 11)] - revenueSeries[waveStep - 1],
+      };
+    }
+
+    const result: DayResult = {
+      scenario: { id: scenario.id, title: scenario.title, date: scenario.date, about: scenario.about },
+      flow: mode.flow,
+      deals: mode.deals,
+      jackpot: mode.jackpot,
+      people: N,
+      areaSeries,
+      dealsAt: flow ? dealsAt : areaSeries.map(() => []),
+      revenueSeries,
+      lostSeries,
+      kpi: {
+        peakPresent,
+        revenue: Math.round(revenue),
+        gross: Math.round(gross),
+        transactions,
+        lostSales,
+        lostValue: Math.round(lostValue),
+        wastedTrips: wasted,
+        crowdedPersonMin,
+        crossings: crossingsOf(areaSeries).length,
+        avgWalkM: Math.round(meters / N),
+        dealsRedeemed: jackpot ? prizes : dealsUsed,
+        discountCost: Math.round(discountCost),
+        prizes,
+        prizeCost: prizes * cfg.prizeCost,
+        alerts: alerts.length,
       },
-    };
-  }
-  if (REALISM) {
-    result.realism = {
-      entry: {
-        lanesPerGate: ENTRY.lanesPerGate,
-        perStep,
-        entered,
-        neverIn: N - entered,
-        avgWaitMin: round1(entryWaitSum / entered),
-        maxWaitMin: entryWaitMax,
-        peakQueue: entryPeak,
-        queue: entryQueue,
-        fullMin: fullSteps * 5,
-      },
-      venues: {
-        joined,
-        balked: lostSales,
-        avgWaitMin: round1(joinWaitSum / joined),
-        queuePersonMin: Math.round(standQueueMin),
-      },
-      toilets: {
-        units: toiletUnits,
-        trips,
-        avgWaitMin: round1(toiletWaitSum / trips),
-        maxWaitMin: Math.round(toiletWaitMax),
-        peakQueue: Math.round(toiletPeak),
-      },
-      density: AREAS.map((a, k) => ({
+      areas: AREAS.map((a, k) => ({
         id: a.id,
-        usableM2: Math.round(USABLE[k]),
-        peakPerM2: Math.round(densPeak[k] * 100) / 100,
-        minCritic: minCritic[k],
+        name: a.name,
+        cap: cap[k],
+        peak: Math.round((peak[k] / cap[k]) * 100),
+        peakAt: clockOf(peakStep[k]),
+        minAglomerat: minAgl[k],
+        minFoarte: minFoarte[k],
       })),
+      byCat: CATS.map((c) => {
+        const vs = VENUES.filter((v) => v.cat === c).map((v) => v.id);
+        const sum = (x: ArrayLike<number>) => vs.reduce((t, v) => t + x[v], 0);
+        return { cat: c, label: CAT_LABEL[c], visits: sum(visits), revenue: Math.round(sum(revV)), transactions: sum(txV), lost: sum(lostV) };
+      }),
+      venues: VENUES.map((v) => ({
+        id: v.id,
+        visits: visits[v.id],
+        revenue: Math.round(revV[v.id]),
+        transactions: txV[v.id],
+        lost: lostV[v.id],
+      })),
+      byPersona: PERSONAS.map((P, k) => ({
+        id: P.id,
+        name: P.name,
+        people: peopleP[k],
+        revenue: Math.round(revP[k]),
+        avgSpend: Math.round(revP[k] / peopleP[k]),
+      })),
+      events: events.map((e, k) => ({ name: e.name, venue: e.venue, time: `${hm(e.start)} – ${hm(e.end)}`, peak: evPeak[k] })),
+      alerts,
+      exit,
     };
-  }
-  if (STYLES) {
-    result.byStyle = STYLE_LIST.map((S, k) => ({
-      id: S.id,
-      name: S.name,
-      people: peopleS[k],
-      avgSpend: Math.round(revS[k] / peopleS[k]),
-      balked: lostS[k],
-      avgWaitMin: joinS[k] ? round1(waitS[k] / joinS[k]) : 0,
-    }));
-  }
-  return result;
+    if (!mode.flow) result.forecast = scoreForecasts(areaSeries, seenSeries, totals, events, cfg);
+    if (flow) {
+      // 08c §2.5 „Ținta atinsă”, pe adevăr, la pasul s + 2, dacă planul avea ceva de mutat și pasul e în zi.
+      for (const al of alerts) {
+        const t = al.step + 2;
+        if (al.plan.move > 0 && t < STEPS) al.reached = areaSeries[t][al.areaIndex] < (cap[al.areaIndex] * cfg.redirectTarget) / 100;
+      }
+      result.dosing = {
+        needed: alerts.filter((x) => x.reached !== null).length,
+        reached: alerts.filter((x) => x.reached === true).length,
+        capped: alerts.filter((x) => x.plan.capped !== null).length,
+        notified: alerts.reduce((t, x) => t + x.notified, 0),
+        followers: alerts.reduce((t, x) => t + x.followers, 0),
+        moved,
+        pushRevenue: Math.round(pushRevenue),
+      };
+      result.waits = { venues: waitVenues, series: waitSeries };
+      if (jackpot) result.prizeSeries = prizeSeries;
+      if (cfg.venueWaitFilter !== null) result.altHiddenByQueue = altHidden;
+    }
+    if (onSensors) {
+      // Alertele pe estimare fără nicio alertă pe adevăr în aceeași zonă la cel mult 2 pași (și invers).
+      const unmatched = (from: number[][], to: number[][]) =>
+        from.reduce((n, steps, a) => n + steps.filter((s) => !to[a].some((u) => Math.abs(u - s) <= ALERT_MATCH)).length, 0);
+      result.est = {
+        series: estSeries,
+        precision: {
+          mape: precErr.length ? round1((precErr.reduce((t, x) => t + x, 0) / precErr.length) * 100) : 0,
+          coverage: precErr.length ? round1((precCovered / precErr.length) * 100) : 0,
+          falseAlerts: unmatched(estAlertSteps, truthAlertSteps),
+          missedAlerts: unmatched(truthAlertSteps, estAlertSteps),
+          truthAlerts: truthAlertSteps.reduce((n, x) => n + x.length, 0),
+        },
+      };
+    }
+    if (REALISM) {
+      result.realism = {
+        entry: {
+          lanesPerGate: ENTRY.lanesPerGate,
+          perStep,
+          entered,
+          neverIn: N - entered,
+          avgWaitMin: round1(entryWaitSum / entered),
+          maxWaitMin: entryWaitMax,
+          peakQueue: entryPeak,
+          queue: entryQueue,
+          fullMin: fullSteps * 5,
+        },
+        venues: {
+          joined,
+          balked: lostSales,
+          avgWaitMin: round1(joinWaitSum / joined),
+          queuePersonMin: Math.round(standQueueMin),
+        },
+        toilets: {
+          units: toiletUnits,
+          trips,
+          avgWaitMin: round1(toiletWaitSum / trips),
+          maxWaitMin: Math.round(toiletWaitMax),
+          peakQueue: Math.round(toiletPeak),
+        },
+        density: AREAS.map((a, k) => ({
+          id: a.id,
+          usableM2: Math.round(USABLE[k]),
+          peakPerM2: Math.round(densPeak[k] * 100) / 100,
+          minCritic: minCritic[k],
+        })),
+      };
+    }
+    if (STYLES) {
+      result.byStyle = STYLE_LIST.map((S, k) => ({
+        id: S.id,
+        name: S.name,
+        people: peopleS[k],
+        avgSpend: Math.round(revS[k] / peopleS[k]),
+        balked: lostS[k],
+        avgWaitMin: joinS[k] ? round1(waitS[k] / joinS[k]) : 0,
+      }));
+    }
+    return result;
+  };
+
+  // ---- Demo-ul live: acțiunile se aplică între pași, deci în aceeași ordine la fiecare refacere din jurnal ----
+
+  // Verdictul se ține doar de la preluare și doar pentru o alertă aflată acum în așteptare.
+  const verdict = (a: number, v: 1 | 2) => {
+    if (!live || s < live.handover || a < 0 || a >= A || machine.pendingSince(a) < 0) return false;
+    verdicts[a] = v;
+    return true;
+  };
+
+  // Telefonul primește primul om cu aplicația din zonă (altfel de oriunde), prezent și nelegat; −1 dacă nu e niciunul.
+  // Omul rămâne până la închidere.
+  const link = (zone: number): number => {
+    let pick = -1;
+    for (let i = 0; i < N && pick < 0; i++) if (state[i] === 1 && adopter[i] && !linked[i] && area[i] === zone) pick = i;
+    for (let i = 0; i < N && pick < 0; i++) if (state[i] === 1 && adopter[i] && !linked[i]) pick = i;
+    if (pick < 0) return -1;
+    linked[pick] = 1;
+    leave[pick] = STEPS;
+    suggestion[pick] = 0;
+    phones.push(pick);
+    return pick;
+  };
+
+  const view = (): DayView => ({
+    done: s,
+    zones: AREAS.map((_, a) => ({
+      people: count[a],
+      seen: onSensors ? known[a] : count[a],
+      cap: cap[a],
+      status: status[a],
+      fc15: Math.round(fcPct[a]),
+      peak: peak[a],
+    })),
+    pending: AREAS.flatMap((_, a) => (machine.pendingSince(a) >= 0 ? [{ areaIndex: a, since: machine.pendingSince(a) }] : [])),
+    alerts,
+    deals: VENUES.flatMap((v) => (dealOn[v.id] ? [{ venue: v.id, codes: codes[v.id] }] : [])),
+    agents: phones.map((i) => ({ agent: i, area: area[i], venue: venue[i], point: point[i] })),
+    offers: offersOn,
+    emergency,
+  });
+
+  return {
+    next,
+    result,
+    view,
+    done: () => s,
+    approve: (a: number) => verdict(a, 1),
+    reject: (a: number) => verdict(a, 2),
+    setOffers: (on: boolean) => void (offersOn = on),
+    setEmergency: (on: boolean) => void (emergency = on),
+    link,
+    // Locul ales pe telefon, la pasul următor (o decizie cu un singur candidat, prin același cod).
+    go: (agent: number, v: number) => {
+      if (!linked[agent] || v < 0 || v >= V) return false;
+      goTo[agent] = v;
+      freeFrom[agent] = Math.min(freeFrom[agent], s);
+      return true;
+    },
+  };
 }
+
+export type Day = ReturnType<typeof createDay>;
 
 // ---- Comparația cu aceeași zi fără FLOW (08e §3) ----
 
@@ -1825,7 +1903,7 @@ const yieldLoop = () => new Promise<void>((r) => setImmediate(r));
 export async function runAll(cfg: SimConfig, onFirst?: (run: SimRun) => void): Promise<SimRun> {
   const t0 = Date.now();
   const groups = { spread: [] as number[][][], precision: [] as number[][][], dosing: [] as number[][][], forecast: [] as number[][][], exit: [] as number[][][], offers: [] as number[][][] };
-  for (const g of Object.values(groups)) for (let k = 0; k < ALL_SCENARIOS.length; k++) g.push([]);
+  for (const g of Object.values(groups)) for (let k = 0; k < SCENARIOS.length; k++) g.push([]);
   const base: DayResult[] = [];
   const shown: DayResult[] = [];
   const compare: Comparison[] = [];
@@ -1847,8 +1925,8 @@ export async function runAll(cfg: SimConfig, onFirst?: (run: SimRun) => void): P
   };
   for (let r = 0; r < cfg.runs; r++) {
     const c = { ...cfg, seed: cfg.seed + r };
-    for (let k = 0; k < ALL_SCENARIOS.length; k++) {
-      const sc = ALL_SCENARIOS[k];
+    for (let k = 0; k < SCENARIOS.length; k++) {
+      const sc = SCENARIOS[k];
       const b = runDay(sc, { flow: false, deals: false, jackpot: false }, c);
       await yieldLoop();
       const disc = runDay(sc, { flow: true, deals: true, jackpot: false }, c);

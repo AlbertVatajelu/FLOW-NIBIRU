@@ -1,8 +1,10 @@
-// Operatorul demo-ului live, /live (10b §2; textele: 12 §6.2).
+// Operatorul demo-ului live, /live (10b §2; textele: 12 §6.2): aceeași zi „cu FLOW” ca în HUD, din motorul
+// simulării pe zile; de la ora preluării operatorul aprobă sau respinge alertele.
 import { useState, type FormEvent } from 'react';
-import { DAY_LABEL, OPTIONS, PHASE_INFO, SPONSOR, VIBES, ZONES, zoneById } from '../../shared/fixture';
-import { REDIRECT, fruinOf, redirectSummary } from '../../shared/rules';
+import { ZONES, zoneById } from '../../shared/fixture';
+import { fruinOf } from '../../shared/rules';
 import type { OpsState, Trend, ZoneDef } from '../../shared/types';
+import { SCENARIOS, clockOf } from '../../shared/world';
 import { call, opsKey, setOpsKey } from '../api';
 import { QrCard, ResultsCard } from '../components/Cards';
 import { FestivalMap, MapLegend } from '../components/FestivalMap';
@@ -16,8 +18,13 @@ const AI_TEXT: Record<OpsState['ai'], string> = {
   ai: 'AI: Claude',
   rules: 'Rezervă: reguli',
 };
-const DECISION_TAG = { pending: 'Așteaptă decizia', approved: 'Aprobată', rejected: 'Respinsă' };
-const OFFER_TAG = { off: 'Oprită', active: 'Activă', paused_auto: 'Oprită automat' };
+const PHASE_TEXT: Record<OpsState['phase'], string> = {
+  idle: 'Alege ziua și ora preluării',
+  running: 'Simularea rulează: un pas de 5 minute la 5 secunde',
+  results: 'Rezultatele serii',
+};
+// Ora preluării: din jumătate în jumătate de oră, 18:00–01:00 (pașii 24–108).
+const FROM = Array.from({ length: 15 }, (_, k) => 24 + 6 * k);
 
 // Oameni/m² pe suprafața reală, cu litera Fruin din valoarea nerotunjită.
 function perM2(z: ZoneDef, density: number): string {
@@ -34,12 +41,17 @@ function demoPhone(): string {
   return n;
 }
 
+const nf = (n: number) => n.toLocaleString('ro-RO');
+const zoneList = (ids: string[]) => ids.map((id) => zoneById(id).short).join(', ');
+
 export function OpsDashboard() {
   const [key, setKey] = useState(opsKey);
   const { state, error, refresh } = useFlowState<OpsState>('/api/ops/state', key);
   const [notice, setNotice] = useState<string | null>(null);
   const [phone, setPhone] = useState(demoPhone);
-  const [deciding, setDeciding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState(0);
+  const [from, setFrom] = useState(60);
 
   if (error?.status === 401) {
     const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -67,21 +79,18 @@ export function OpsDashboard() {
   if (!state) return <main className="o-gate muted">{error ? `Eroare: ${error.message}` : 'Se încarcă…'}</main>;
 
   const act = async (action: string, body: object = {}) => {
-    const isDecision = action === 'approve' || action === 'reject';
-    if (isDecision) setDeciding(true);
+    setBusy(true);
     try {
       await call(`/api/ops/${action}`, body, key);
       setNotice(null);
     } catch (e) {
       setNotice((e as Error).message);
     }
-    if (isDecision) {
-      try {
-        await refresh();
-      } finally {
-        setDeciding(false);
-      }
-    } else void refresh();
+    try {
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
   };
   const newPhone = () => {
     const n = String(Date.now());
@@ -89,8 +98,8 @@ export function OpsDashboard() {
     setPhone(n);
   };
 
-  const { alert, offer } = state;
-  const partners = state.zones.find((z) => z.id === SPONSOR.zoneId)!;
+  const sc = SCENARIOS[state.scenario];
+  const running = state.phase === 'running';
   const scanned = state.claims.filter((c) => c.scannedAt).length;
 
   return (
@@ -99,7 +108,7 @@ export function OpsDashboard() {
         <div>
           <h1 className="wordmark">FLOW · operator</h1>
           <p className="muted small">
-            {DAY_LABEL} · ora simulată {state.clock} · {PHASE_INFO[state.phase].label}
+            {state.phase === 'idle' ? PHASE_TEXT.idle : `${sc.title} · ${sc.date} · ora simulată ${state.clock} · ${PHASE_TEXT[state.phase]}`}
           </p>
         </div>
         <SimBadge text="DATE SIMULATE" />
@@ -108,12 +117,34 @@ export function OpsDashboard() {
         </span>
         <div className="o-controls">
           {state.phase === 'idle' ? (
-            <button className="btn btn-primary" onClick={() => act('start')}>
-              Pornește simularea
-            </button>
+            <>
+              <label>
+                <span className="sr-only">Ziua</span>
+                <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+                  {SCENARIOS.map((s, i) => (
+                    <option key={s.id} value={i}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Preiei de la{' '}
+                <select value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+                  {FROM.map((s) => (
+                    <option key={s} value={s}>
+                      {clockOf(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="btn btn-primary" disabled={busy} onClick={() => act('start', { scenario: day, from })}>
+                {busy ? 'Se pregătește ziua…' : 'Pornește simularea'}
+              </button>
+            </>
           ) : (
-            <button className="btn btn-primary" disabled={state.phase === 'results'} onClick={() => act('next')}>
-              Pasul următor
+            <button className="btn btn-primary" disabled={!running || busy} onClick={() => act('end')}>
+              Încheie și vezi rezultatele
             </button>
           )}
           <button className="btn btn-ghost" onClick={() => act('reset')}>
@@ -122,6 +153,7 @@ export function OpsDashboard() {
           <button
             className={`btn ${state.emergency ? 'btn-danger' : 'btn-ghost'}`}
             aria-pressed={state.emergency}
+            disabled={!running}
             onClick={() => act('emergency', { on: !state.emergency })}
           >
             {state.emergency ? 'Oprește modul urgență' : 'Mod urgență'}
@@ -167,10 +199,11 @@ export function OpsDashboard() {
                 <tr>
                   <th>Zonă</th>
                   <th>Stare</th>
-                  <th className="num">Acum</th>
+                  <th className="num">Estimat</th>
+                  <th className="num">Oameni</th>
                   <th className="num">Oameni/m²</th>
                   <th>Tendință</th>
-                  <th className="num">În 10 min</th>
+                  <th className="num">În 15 min</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,17 +216,19 @@ export function OpsDashboard() {
                         <StatusChip status={z.status} />
                       </td>
                       <td className="num">{z.density}%</td>
+                      <td className="num">{nf(z.people)}</td>
                       <td className="num">{perM2(def, z.density)}</td>
                       <td>{TREND[z.trend]}</td>
-                      <td className={`num${z.forecast10 >= 85 ? ' num-over' : ''}`}>{z.forecast10}%</td>
+                      <td className={`num${z.forecast >= 85 ? ' num-over' : ''}`}>{z.forecast}%</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
             <p className="muted small">
-              Praguri demo: sub 60% liber, peste 85% foarte aglomerat. Nu sunt capacități reale. Oameni/m²: pe suprafața
-              reală a zonei (OpenStreetMap), cu nivelul Fruin de la A (liber) la F (blocat); doar afișare.
+              Aceeași simulare ca în HUD (ziua cu FLOW): 100.000 de oameni simulați. „Estimat” e ce vede FLOW din senzori;
+              „Oameni”, adevărul modelului. Praguri: sub 60% liber, peste 85% foarte aglomerat. Oameni/m²: pe suprafața
+              reală a zonei (OpenStreetMap), cu nivelul Fruin de la A (liber) la F (blocat).
             </p>
           </section>
         </div>
@@ -201,125 +236,106 @@ export function OpsDashboard() {
         <div className="o-col">
           {state.results && <ResultsCard results={state.results} />}
 
-          <div className={`card alert alert-${alert?.decision ?? 'none'}`}>
+          <section className={`card alert alert-${state.pending.length ? 'pending' : 'none'}`}>
             <div className="card-head">
-              <h2>Alertă</h2>
-              {alert && <span className="tag">{DECISION_TAG[alert.decision]}</span>}
+              <h2>Alerte în așteptare</h2>
+              {state.pending.length > 0 && <span className="tag">{state.pending.length}</span>}
             </div>
-            {!alert ? (
-              <p className="muted">Nicio alertă. FLOW avertizează când estimarea unei zone trece de pragul demo.</p>
+            {state.pending.length === 0 ? (
+              <p className="muted">
+                {state.phase === 'idle'
+                  ? `Până la ${clockOf(from)} decide regula automată, exact ca în HUD; de acolo, alertele te așteaptă aici.`
+                  : 'Nicio alertă. FLOW avertizează când o zonă trece, acum sau în prognoză, de „Foarte aglomerat”.'}
+              </p>
             ) : (
-              <>
-                <p className="alert-summary">{zoneById(alert.facts.zoneId).name} · {alert.facts.eventName} la {alert.facts.eventTime}</p>
-                <dl className="stats">
-                  <div>
-                    <dt>La alertă</dt>
-                    <dd>{alert.facts.density}%</dd>
-                  </div>
-                  <div>
-                    <dt>În 10 min</dt>
-                    <dd>{alert.facts.forecast10}%</dd>
-                  </div>
-                  <div>
-                    <dt>Acum</dt>
-                    <dd>{state.zones.find((z) => z.id === alert.facts.zoneId)?.density ?? '—'}%</dd>
-                  </div>
-                </dl>
-                <p className="muted small">
-                  La declanșare, ritmul era de +{alert.facts.slope} pp/min. Prognoza se referă la acel moment.
-                </p>
-                {alert.source === 'ai' && <p className="small">Rezumat AI la alertă · {alert.summary}</p>}
-                <div className="alert-plan">
-                  {alert.plan.notify > 0 ? (
-                    <>
-                      <strong>{alert.plan.notify.toLocaleString('ro-RO')} invitații propuse</strong>
-                      <span> · țintă de redistribuire {alert.plan.move.toLocaleString('ro-RO')} persoane</span>
-                      <p className="muted small">
-                        Rată presupusă de răspuns {Math.round(REDIRECT.followRate * 100)}%
-                        {alert.plan.capped === 'aplicatie' && ' · Limită de participanți cu aplicația'}
-                        {alert.plan.capped === 'loc' && ' · Limită de locuri disponibile'}
-                      </p>
-                    </>
-                  ) : redirectSummary(alert.plan, REDIRECT.target, (id) => zoneById(id).short)}
-                </div>
-                <div className="proposal">
-                  <span className="eyebrow">Mesaj public propus</span>
-                  <p>{alert.publicMessage}</p>
-                </div>
-                {alert.decision !== 'approved' && (
-                  <div className="actions">
-                    <button className="btn btn-primary" disabled={deciding} onClick={() => act('approve')}>
-                      Aprobă mesajul și traseele
-                    </button>
-                    {alert.decision === 'pending' && (
-                      <button className="btn btn-secondary" disabled={deciding} onClick={() => act('reject')}>
+              state.pending.map((p) => (
+                <div key={p.facts.zoneId} className="proposal">
+                  <p className="alert-summary">
+                    {zoneById(p.facts.zoneId).name} · din {p.since}
+                    {p.queued && <span className="tag">{p.queued === 'approve' ? 'Aprobată' : 'Respinsă'} · la pasul următor</span>}
+                  </p>
+                  <dl className="stats">
+                    <div>
+                      <dt>Estimat acum</dt>
+                      <dd>{state.zones.find((z) => z.id === p.facts.zoneId)?.density ?? '—'}%</dd>
+                    </div>
+                    <div>
+                      <dt>La alertă</dt>
+                      <dd>{p.facts.density}%</dd>
+                    </div>
+                    <div>
+                      <dt>În 15 min</dt>
+                      <dd>{p.facts.forecast}%</dd>
+                    </div>
+                  </dl>
+                  <p className="small">
+                    {p.source === 'ai' && <span className="muted">Rezumat AI · </span>}
+                    {p.summary}
+                  </p>
+                  {!p.queued && (
+                    <div className="actions">
+                      <button className="btn btn-primary" disabled={busy} onClick={() => act('approve', { zone: p.facts.zoneId })}>
+                        Aprobă mesajul și traseele
+                      </button>
+                      <button className="btn btn-secondary" disabled={busy} onClick={() => act('reject', { zone: p.facts.zoneId })}>
                         Respinge
                       </button>
-                    )}
-                  </div>
-                )}
-                <div className="proposal">
-                  {alert.plan.split.length > 0 && (
-                    <p className="muted small">
-                      Distribuție propusă · {alert.plan.split.map(({ id, share }) =>
-                        `${zoneById(id).short} ${Math.round(share * 100)}%`
-                      ).join(' · ')}
-                    </p>
+                    </div>
                   )}
-                  <span className="eyebrow">Alternative pe vibe</span>
-                  <ul className="recs">
-                    {VIBES.map((v) => {
-                      const rec = state.recs.find((r) => r.vibe === v.id);
-                      const option = rec && OPTIONS.find((o) => o.id === rec.optionId);
-                      return (
-                        <li key={v.id}>
-                          <strong>{v.label}:</strong>{' '}
-                          {rec && option ? (
-                            <>
-                              {option.name} · {zoneById(option.zoneId).name}
-                              <span className="muted"> {rec.source === 'ai' ? '(AI)' : '(reguli)'}</span>
-                            </>
-                          ) : (
-                            'fără alternativă liberă'
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
                 </div>
-              </>
+              ))
             )}
-          </div>
+            <p className="muted small">
+              La aprobare, FLOW calculează planul (câți oameni, spre ce zone) și trimite invitațiile la pasul următor.
+            </p>
+          </section>
+
+          {state.sent.length > 0 && (
+            <section className="card">
+              <h2>Alerte trimise</h2>
+              <ul className="log">
+                {state.sent.map((a) => (
+                  <li key={`${a.zoneId}-${a.at}`}>
+                    <span className="muted">{a.at}</span> <strong>{zoneById(a.zoneId).short}</strong>:{' '}
+                    {a.plan.notify > 0
+                      ? `${nf(a.notified)} invitații, ${nf(a.followers)} urmează sugestia`
+                      : 'nimic de mutat, doar mesajul public'}
+                    {a.plan.split.length > 0 && ` · spre ${zoneList(a.plan.split.map((x) => x.id))}`}
+                    {a.open && <span className="tag">în curs</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="card">
             <div className="card-head">
-              <h2>Ofertă sponsor · demo</h2>
-              <span className="tag">{OFFER_TAG[offer.status]}</span>
+              <h2>Ofertele FLOW</h2>
+              <span className="tag">{state.offers ? 'Pornite' : 'Oprite'}</span>
             </div>
             <p>
-              <strong>{SPONSOR.name}</strong> · {SPONSOR.title} · {zoneById(SPONSOR.zoneId).name}{' '}
-              <StatusChip status={partners.status} />
+              {state.deals.length} standuri cu ofertă acum; oamenii din simulare iau codurile pe loc. FLOW pune oferte doar la standuri
+              din zone libere, cu loc la coadă.
             </p>
-            {offer.status === 'paused_auto' && (
-              <p className="banner banner-warn">{offer.pausedReason} Codurile existente rămân valabile.</p>
-            )}
             <div className="actions">
               <button
-                className={`btn ${offer.status === 'active' ? 'btn-secondary' : 'btn-primary'}`}
-                aria-pressed={offer.status === 'active'}
-                onClick={() => act('offer', { on: offer.status !== 'active' })}
+                className={`btn ${state.offers ? 'btn-secondary' : 'btn-primary'}`}
+                aria-pressed={state.offers}
+                disabled={!running || state.emergency}
+                onClick={() => act('offer', { on: !state.offers })}
               >
-                {offer.status === 'active' ? 'Oprește oferta' : 'Pornește oferta'}
+                {state.offers ? 'Oprește ofertele' : 'Pornește ofertele'}
               </button>
             </div>
             <h3>
-              Coduri: {state.claims.length} revendicate, {scanned} scanate
+              Coduri de pe telefoane: {state.claims.length} revendicate, {scanned} scanate
             </h3>
             {state.claims.length > 0 && (
               <table className="zones">
                 <thead>
                   <tr>
                     <th>Cod</th>
+                    <th>Stand</th>
                     <th>Revendicat</th>
                     <th>Scanat</th>
                   </tr>
@@ -328,6 +344,7 @@ export function OpsDashboard() {
                   {state.claims.map((c) => (
                     <tr key={c.code}>
                       <td className="code">{c.code}</td>
+                      <td>{c.venue}</td>
                       <td>{c.claimedAt}</td>
                       <td>{c.scannedAt ?? '—'}</td>
                     </tr>
@@ -343,7 +360,7 @@ export function OpsDashboard() {
               {state.log.length === 0 ? (
                 <li className="muted">Nimic încă.</li>
               ) : (
-                state.log.slice(0, 8).map((l, i) => (
+                state.log.slice(0, 10).map((l, i) => (
                   <li key={state.log.length - i}>
                     <span className="muted">{l.clock}</span> {l.text}
                   </li>
@@ -369,7 +386,8 @@ export function OpsDashboard() {
             <h2>Pentru juriu</h2>
             <QrCard value={state.publicUrl} caption={state.publicUrl} size={148} />
             <p className="muted small center">
-              Scanează ca să urmărești simularea pe telefon. {state.participants} participanți conectați.
+              Scanează ca să intri în simulare: telefonul tău devine unul dintre cei 100.000 de oameni.{' '}
+              {state.participants} participanți conectați, {state.phones} cu om în simulare.
             </p>
           </section>
         </div>

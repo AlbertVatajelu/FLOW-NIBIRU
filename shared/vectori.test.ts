@@ -6,14 +6,13 @@ import { rnd } from './rnd';
 import { attraction } from './forecast';
 import { createEstimator } from './estimator';
 import { observe, type Truth } from './sensors';
+import { KIT_SCENARIOS } from '../server/vectori-zile';
 import {
-  ALL_SCENARIOS,
   AREAS,
   AREA_M2,
   CATS,
   CAT_COUNT,
   DAYS,
-  HEADLINER,
   PERSONAS,
   SCENARIOS,
   STEPS,
@@ -39,7 +38,6 @@ import {
   trendOf,
 } from './rules';
 import type { Status } from './types';
-import { createState, decide, next, opsView, start, tick, type State } from '../server/sim';
 
 const FREE = [
   { id: 'a', room: 3000, dist: 100 },
@@ -260,98 +258,23 @@ describe('lumea simulării pe zile (08a)', () => {
     // Iuly Neamțu, 22:00–00:00, atracția 8: rampa de la 21:30, sfârșitul exclus.
     expect([1290, 1305, 1435, 1440].map((m) => eventPull(ev, 'Berăria NIBIRU by Ursus', m))).toEqual([0, 4, 8, 0]);
     // Fiecare eveniment e legat de un loc din listă prin numele exact.
-    for (const s of ALL_SCENARIOS) for (const e of s.events) expect(VENUES.map((v) => v.name)).toContain(e.venue);
+    for (const s of [...SCENARIOS, ...KIT_SCENARIOS]) for (const e of s.events) expect(VENUES.map((v) => v.name)).toContain(e.venue);
 
     const food = VENUES.find((v) => v.cat === 'food')!;
     expect(venueWeight(PERSONAS[0], food, ev, 1200)).toBe(0.0625); // 1,5 × 2 / 48
     // O scenă fără eveniment are greutatea 0: Arena în seara fără festival.
-    expect(venueWeight(PERSONAS[0], VENUES[0], SCENARIOS[1].events, 1350)).toBe(0);
+    expect(venueWeight(PERSONAS[0], VENUES[0], KIT_SCENARIOS[1].events, 1350)).toBe(0);
   });
 
   it('ceasul și zilele', () => {
     expect(STEPS).toBe(132);
     expect([0, 72, 90, 96, 131, 132].map(clockOf)).toEqual(['16:00', '22:00', '23:30', '00:00', '02:55', '03:00']);
-    expect(DAYS.map((d) => `${d.scenario}${d.flow ? '+' : '-'}`).join(' ')).toBe('0- 1- 2- 0+ 1+ 2+ 3- 3+');
-    expect([0, 1, 2, 3].map((k) => dayOf(k, true))).toEqual([3, 4, 5, 7]);
-    expect([0, 1, 2, 3].map((k) => dayOf(k, false))).toEqual([0, 1, 2, 6]);
-    expect(HEADLINER.events).toBe(SCENARIOS[0].events);
-    expect(HEADLINER.events.map((e) => e.name)).toContain(HEADLINER.exitWave!.event);
-  });
-});
-
-describe('vectori: demo-ul live', () => {
-  const densities = (s: State) => Object.fromEntries(opsView(s, '').zones.map((z) => [z.id, z.density]));
-  const toAlert = () => {
-    const s = createState();
-    start(s);
-    const seen: number[] = [];
-    while (!s.alert) {
-      tick(s);
-      seen.push(densities(s).center);
-    }
-    return { s, seen };
-  };
-  const after30 = (s: State) => {
-    for (let i = 0; i < 30; i++) tick(s);
-    return { ...densities(s), peak: s.peak };
-  };
-
-  it('pornirea, alerta, planul, rezumatul și recomandările pe reguli', () => {
-    const { s, seen } = toAlert();
-    expect(seen).toEqual([44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66]);
-    expect(s.alert!.facts).toEqual({
-      zoneId: 'center',
-      density: 66,
-      slope: 2,
-      forecast10: 86,
-      eventName: 'Irina Rimes',
-      eventTime: '22:00',
-      minutesToEvent: 20,
-    });
-    expect(s.alert!.plan).toEqual({
-      move: 101,
-      notify: 404,
-      capped: null,
-      split: [
-        { id: 'parc', share: 0.2740560292326431 },
-        { id: 'beraria', share: 0.2192448233861145 },
-        { id: 'arena', share: 0.5066991473812423 },
-      ],
-    });
-    expect(s.alert!.summary).toBe(
-      'Fluxul spre Center Stage crește cu 2 pp/min: 66% acum, estimare 86% în 10 minute. Irina Rimes începe la 22:00, peste 20 min.',
-    );
-    expect(opsView(s, '').recs.map((r) => `${r.vibe}→${r.optionId}: ${r.explanation}`)).toEqual([
-      'pop→galaxia: Galaxia Festival 2027: pop latino, reggaeton. La NIBIRU Arena, zonă liberă acum, la 6 min de mers.',
-      'party→iuly: Iuly Neamțu: manele, petrecere live. La Berăria NIBIRU, zonă liberă acum, la 6 min de mers.',
-      'relax→roata: Roata Panoramică: priveliște peste stațiune, ritm lent. La Muzeul Planetelor, zonă liberă acum, la 6 min de mers.',
-      'adrenalina→flytower: Fly Tower și Pendul: atracții de adrenalină. La Parcul de distracții, zonă liberă acum, la 5 min de mers.',
-    ]);
-  });
-
-  it('traiectoria aprobată imediat', () => {
-    const { s } = toAlert();
-    decide(s, true);
-    const base = { arena: 55, beraria: 44, parc: 46, planete: 32, peak: 76 };
-    expect(after30(s)).toEqual({ ...base, center: 76, partners: 56, gate: 45 });
-    next(s);
-    expect(after30(s)).toEqual({ ...base, center: 76, partners: 71, gate: 45 });
-    next(s);
-    expect(after30(s)).toEqual({ ...base, center: 68, partners: 71, gate: 35 });
-    next(s);
-    expect(after30(s)).toEqual({ ...base, center: 68, partners: 71, gate: 35 });
-  });
-
-  it('traiectoria respinsă', () => {
-    const { s } = toAlert();
-    decide(s, false);
-    const base = { arena: 52, beraria: 30, parc: 35, planete: 20, peak: 91 };
-    expect(after30(s)).toEqual({ ...base, center: 91, partners: 25, gate: 45 });
-    next(s);
-    expect(after30(s)).toEqual({ ...base, center: 91, partners: 56, gate: 45 });
-    next(s);
-    expect(after30(s)).toEqual({ ...base, center: 91, partners: 71, gate: 45 });
-    next(s);
-    expect(after30(s)).toEqual({ ...base, center: 88, partners: 71, gate: 35 });
+    expect(DAYS.map((d) => `${d.scenario}${d.flow ? '+' : '-'}`).join(' ')).toBe('0- 0+ 1- 1+');
+    expect([0, 1].map((k) => dayOf(k, true))).toEqual([1, 3]);
+    expect([0, 1].map((k) => dayOf(k, false))).toEqual([0, 2]);
+    expect(SCENARIOS.map((s) => s.id)).toEqual(['festival', 'bp']);
+    const head = KIT_SCENARIOS[3];
+    expect(head.events).toBe(SCENARIOS[0].events);
+    expect(head.events.map((e) => e.name)).toContain(head.exitWave!.event);
   });
 });

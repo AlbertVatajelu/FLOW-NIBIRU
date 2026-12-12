@@ -1,7 +1,6 @@
 // Secțiunea Simulare (`/`): zilele, Configurarea și rapoartele zilei alese (10a A3–A4).
-import { useState, type FormEvent } from 'react';
 import type { DayResult, SimConfig, SimRun, Spread } from '../../server/daysim';
-import { AREAS, COMMERCE, DAYS, ALL_SCENARIOS, PERSONAS, VENUES, dayOf } from '../../shared/world';
+import { AREAS, COMMERCE, DAYS, SCENARIOS, PERSONAS, VENUES, dayOf } from '../../shared/world';
 import { SimBadge } from '../components/Status';
 import { alertsInHour, statusesAt, truthAt } from './DayViews';
 import { BalkChannelsCard, ModesCard, ValidatedCard } from './LabCards';
@@ -43,10 +42,9 @@ interface Props {
   setDay: (d: number) => void;
   step: number;
   notice: string | null;
-  startRun: (cfg: SimConfig) => void;
 }
 
-export function SimPage({ status, run, runId, day, setDay, step, notice, startRun }: Props) {
+export function SimPage({ status, run, day, setDay, step, notice }: Props) {
   return (
     <main className="sim">
       <aside className="sim-side">
@@ -56,12 +54,12 @@ export function SimPage({ status, run, runId, day, setDay, step, notice, startRu
             {status?.busy && <span className="tag">Se calculează…</span>}
           </header>
           <p className="muted small">
-            4 scenarii, fiecare rulat de două ori pe același public: zilele 1–3 fără FLOW, zilele 4–6 cu FLOW, iar seara cu
-            headliner (plecarea după concert) în zilele 7 (fără FLOW) și 8 (cu FLOW).
+            Două zile pline, fiecare rulată de două ori pe același public: fără FLOW și cu FLOW. Ziua cu FLOW e aceeași
+            simulare pe care o pornește operatorul în demo-ul live.
           </p>
           <ol className="days">
             {DAYS.map((x, i) => {
-              const sc = ALL_SCENARIOS[x.scenario];
+              const sc = SCENARIOS[x.scenario];
               const d = run?.days[i];
               return (
                 <li key={i}>
@@ -82,9 +80,7 @@ export function SimPage({ status, run, runId, day, setDay, step, notice, startRu
             })}
           </ol>
         </section>
-        {status && (
-          <ConfigCard key={runId} initial={run ? run.config : status.defaults} busy={status.busy} onRun={startRun} />
-        )}
+        {status && <ConfigCard c={run ? run.config : status.defaults} />}
         {notice && (
           <p className="banner banner-warn" role="status">
             {notice}
@@ -131,9 +127,14 @@ function DayView({ run, day, step }: { run: SimRun; day: number; step: number })
         <SimLegend />
       </div>
       {d.flow && <CompareCard run={run} d={d} pair={pair} />}
-      {d.flow && d.scenario.id === 'festival' && <BalkChannelsCard />}
-      {d.flow && <ModesCard scenario={d.scenario.id} />}
-      {d.flow && <ValidatedCard />}
+      {/* Laboratorul are date doar pentru ziua NIBIRU. */}
+      {d.flow && d.scenario.id === 'festival' && (
+        <>
+          <BalkChannelsCard />
+          <ModesCard scenario={d.scenario.id} />
+          <ValidatedCard />
+        </>
+      )}
       {d.est && run.precision && <PrecisionCard run={run} pair={pair} />}
       {d.dosing && run.dosing && <DosingCard run={run} d={d} pair={pair} />}
       {run.forecast && <LeadCard run={run} pair={pair} />}
@@ -961,7 +962,7 @@ function Assumptions({ run }: { run: SimRun }) {
         <li>
           {c.hysteresis > 0
             ? `Starea pe care o publică FLOW urcă la prag și coboară abia cu ${c.hysteresis} puncte sub el. Minutele din rapoarte sunt numărate după pragurile brute.`
-            : 'Starea zonelor urmează pragurile brute. Se poate face „lipicioasă” din Configurare: mai puține schimbări de stare, dar vânzări ceva mai mici în model.'}
+            : 'Starea zonelor urmează pragurile brute. Varianta „lipicioasă” (setarea hysteresis, în cod) ar da mai puține schimbări de stare, dar vânzări ceva mai mici în model.'}
         </li>
       </ul>
       <p className="muted small">Calculul celor 9 rulări a durat {nf(run.tookMs)} ms.</p>
@@ -969,230 +970,44 @@ function Assumptions({ run }: { run: SimRun }) {
   );
 }
 
-// ---- Configurarea (10a A4): starea se inițializează o singură dată, la montare (cheia = id-ul rulării). ----
+
+// ---- Configurarea: doar afișare. Setările se schimbă în cod (DEFAULT_CONFIG din server/daysim.ts), la publicare. ----
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-// Comutatorul sugestiilor (01, F210C): kitul, „orice loc” și bonusul β = 2 pentru aceeași categorie.
-const SUGGESTION_MODES: { text: string; sameCategory: boolean; sameCategoryBonus: number | null }[] = [
-  { text: 'aceeași categorie, în zonă liberă', sameCategory: true, sameCategoryBonus: null },
-  { text: 'orice loc din zonă liberă', sameCategory: false, sameCategoryBonus: null },
-  {
-    text: 'orice loc din zonă liberă, cu preferință pentru aceeași categorie (recomandat)',
-    sameCategory: true,
-    sameCategoryBonus: 2,
-  },
-];
-
-// Logica FLOW dintr-o apăsare: kitul (toate regulile noi oprite, implicit) sau configurația finală din laborator
-// (01 + 07 + 08 + 09), verificată pe vectori în server/daysim-logica.test.ts.
-type LogicKeys = 'sameCategory' | 'sameCategoryBonus' | 'venueWaitFilter' | 'redirectFixes' | 'targetAvoidForecast';
-const LOGIC_PRESETS: { text: string; config: Pick<SimConfig, LogicKeys> }[] = [
-  {
-    text: 'ca în kit',
-    config: { sameCategory: true, sameCategoryBonus: null, venueWaitFilter: null, redirectFixes: false, targetAvoidForecast: false },
-  },
-  {
-    text: 'configurația finală din laborator (recomandat)',
-    config: { sameCategory: true, sameCategoryBonus: 2, venueWaitFilter: 0.5, redirectFixes: true, targetAvoidForecast: true },
-  },
-];
-
-function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolean; onRun: (c: SimConfig) => void }) {
-  const [c, setC] = useState<SimConfig>(initial);
-  const set = <K extends keyof SimConfig>(k: K, v: SimConfig[K]) => setC((o) => ({ ...o, [k]: v }));
+function ConfigCard({ c }: { c: SimConfig }) {
   const mixSum = c.mix.reduce((t, x) => t + x, 0);
-  const range = (k: keyof SimConfig, min: number, max: number, step: number) => (
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={c[k] as number}
-      onChange={(e) => set(k, Number(e.target.value) as never)}
-    />
-  );
-  const group = <V,>(title: string, aria: string, k: keyof SimConfig, opts: [V, string][]) => (
-    <div className="pick-area">
-      <span>{title}</span>
-      <div className="pick" role="group" aria-label={aria}>
-        {opts.map(([v, text]) => (
-          <button
-            key={String(v)}
-            type="button"
-            className={c[k] === v ? 'active' : undefined}
-            aria-pressed={c[k] === v}
-            onClick={() => set(k, v as never)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onRun(c);
-  };
+  const rows: [string, string][] = [
+    ['Oameni pe zi', nf(c.people)],
+    ['Folosesc FLOW', pct(c.adoption)],
+    ['Din cei anunțați urmează sugestia', `${pct(c.followRate)} (ipoteză)`],
+    ['Operatorul aprobă după', `${c.operatorDelayMin} min`],
+    ['Ofertele', c.offers === 'jackpot' ? 'Jackpot: premiu de la sponsor' : `reducere de ${pct(c.discount)}`],
+    ['Deciziile FLOW se iau pe', c.estimator === 'senzori' ? `estimarea din senzori (zgomot ×${nf(c.sensorNoise)})` : 'adevărul modelului'],
+    ['La o alertă, zona e adusă sub', `${c.redirectTarget}%`],
+    [
+      'Logica FLOW',
+      c.redirectFixes && c.targetAvoidForecast && c.venueWaitFilter !== null && c.sameCategoryBonus !== null
+        ? 'configurația finală din laborator'
+        : 'ca în kit',
+    ],
+    ['Personalități', PERSONAS.map((p, i) => `${p.name} ${pct(c.mix[i] / mixSum)}`).join(' · ')],
+    ['Rulări · sămânța', `${c.runs} · ${c.seed}`],
+  ];
   return (
     <section className="card">
       <h2>Configurare</h2>
-      <form className="config" onSubmit={submit}>
-        <label>
-          Oameni pe zi
-          <input
-            type="number"
-            min={1000}
-            max={150000}
-            step={1000}
-            value={c.people}
-            onChange={(e) => set('people', Number(e.target.value))}
-          />
-        </label>
-        <label>
-          Folosesc FLOW: {pct(c.adoption)}
-          {range('adoption', 0, 1, 0.05)}
-        </label>
-        <label>
-          Reducerea unei oferte: {pct(c.discount)}
-          {range('discount', 0, 0.5, 0.05)}
-        </label>
-        <label>
-          Cu ofertă, șansa de a cumpăra crește de {c.dealUplift.toFixed(2)}× (ipoteză)
-          {range('dealUplift', 1, 2, 0.05)}
-        </label>
-        <label>
-          Operatorul aprobă după {c.operatorDelayMin} min
-          {range('operatorDelayMin', 0, 30, 5)}
-        </label>
-        <fieldset>
-          <legend>Personalități în public</legend>
-          {PERSONAS.map((p, i) => (
-            <label key={p.id} title={p.about}>
-              {p.name}: {pct(c.mix[i] / mixSum)}
-              <input
-                type="range"
-                min={0}
-                max={0.5}
-                step={0.01}
-                value={c.mix[i]}
-                onChange={(e) => set('mix', c.mix.map((x, j) => (j === i ? Number(e.target.value) : x)))}
-              />
-            </label>
+      <table className="zones">
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <td>{k}</td>
+              <td>{v}</td>
+            </tr>
           ))}
-        </fieldset>
-        {group('Deciziile FLOW se iau pe', 'Pe ce decide FLOW', 'estimator', [
-          ['senzori', 'Estimarea din senzori'],
-          ['adevar', 'Adevărul modelului'],
-        ])}
-        {c.estimator === 'senzori' && (
-          <label>
-            Zgomotul senzorilor: ×{nf(c.sensorNoise)} (ipotezele din „Surse de date”)
-            {range('sensorNoise', 0, 2, 0.25)}
-          </label>
-        )}
-        {group('Cine are o ofertă primește', 'Tipul ofertelor', 'offers', [
-          ['reducere', `reducere de ${pct(c.discount)}`],
-          ['jackpot', 'Jackpot: premiu de la sponsor'],
-        ])}
-        <div className="pick-area">
-          <span>Logica FLOW</span>
-          <div className="pick" role="group" aria-label="Logica FLOW">
-            {LOGIC_PRESETS.map((p) => {
-              const on = (Object.keys(p.config) as (keyof typeof p.config)[]).every((k) => c[k] === p.config[k]);
-              return (
-                <button
-                  key={p.text}
-                  type="button"
-                  className={on ? 'active' : undefined}
-                  aria-pressed={on}
-                  onClick={() => setC((o) => ({ ...o, ...p.config }))}
-                >
-                  {p.text}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="pick-area">
-          <span>Sugestiile FLOW propun</span>
-          <div className="pick" role="group" aria-label="Ce propun sugestiile">
-            {SUGGESTION_MODES.map((m) => {
-              const on = c.sameCategory === m.sameCategory && c.sameCategoryBonus === m.sameCategoryBonus;
-              return (
-                <button
-                  key={m.text}
-                  type="button"
-                  className={on ? 'active' : undefined}
-                  aria-pressed={on}
-                  onClick={() => setC((o) => ({ ...o, sameCategory: m.sameCategory, sameCategoryBonus: m.sameCategoryBonus }))}
-                >
-                  {m.text}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {group('Filtrul pe coada standului (θ)', 'Filtrul pe coada standului', 'venueWaitFilter', [
-          [null, 'oprit'],
-          [0.5, 'θ = 0,5: fără alternative cu coada peste jumătate din răbdare'],
-        ])}
-        {group('Planul alertei', 'Planul alertei', 'redirectFixes', [
-          [false, 'ca în kit'],
-          [true, 'corectat: zone pe alei, doar cei disponibili, rata estimată din răspunsuri'],
-        ])}
-        {group('Zona-țintă a unei alerte', 'Prognoza în alegerea zonei-țintă', 'targetAvoidForecast', [
-          [false, 'orice zonă liberă (kit)'],
-          [true, 'fără zonele cu prognoza peste 60% în 30 de minute'],
-        ])}
-        {group('FLOW îi ține pe oameni departe de', 'Ce zone evită FLOW', 'penalizeBusy', [
-          [false, 'zonele „Foarte aglomerat”'],
-          [true, 'și zonele „Aglomerat”'],
-        ])}
-        <label>
-          Jackpot: {nf(c.prizesPerDay)} de premii pe zi, ~{c.prizeCost} lei premiul (ipoteză; plătit de sponsor)
-          {range('prizesPerDay', 0, 20000, 1000)}
-        </label>
-        <label>
-          Jackpot crește șansa de cumpărare cu {pct(c.jackpotUplift - 1)} (ipoteză; reducerea: {pct(c.dealUplift - 1)})
-          {range('jackpotUplift', 1, 1.5, 0.05)}
-        </label>
-        {group('La o alertă, zona trebuie adusă sub', 'Ținta alertelor', 'redirectTarget', [
-          [85, '85%: iese din „Foarte aglomerat”'],
-          [60, '60%: devine „Liber”'],
-        ])}
-        <label>
-          Din cei anunțați urmează sugestia {pct(c.followRate)} (ipoteză, S1/S2: 20–35%)
-          {range('followRate', 0.2, 0.35, 0.05)}
-        </label>
-        <label>
-          După headliner pleacă acasă {pct(c.exitShare)} din public, în 30 de minute (ipoteză; doar ziua 7–8)
-          {range('exitShare', 0, 1, 0.1)}
-        </label>
-        <label>
-          Culoar de ieșire: {c.exitLaneM} m pe poartă, ~{Math.round(c.exitLaneM * 82)} de oameni pe minut (ipoteză)
-          {range('exitLaneM', 1, 12, 1)}
-        </label>
-        <label>
-          Acceptă „mai stai” {pct(c.stayAccept)} (ipoteză: 20–40%)
-          {range('stayAccept', 0.2, 0.4, 0.05)}
-        </label>
-        <label>
-          Starea revine abia cu {c.hysteresis} puncte sub prag
-          {range('hysteresis', 0, 20, 5)}
-        </label>
-        <label>
-          Rulări cu hazard diferit: {c.runs}
-          {range('runs', 1, 10, 1)}
-        </label>
-        <label>
-          Sămânța de hazard
-          <input type="number" min={1} max={999999} value={c.seed} onChange={(e) => set('seed', Number(e.target.value))} />
-        </label>
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? 'Se calculează…' : `Rulează cele ${DAYS.length} zile`}
-        </button>
-      </form>
+        </tbody>
+      </table>
+      <p className="muted small">Aceleași setări rulează în HUD, la operator și pe telefoane. Se schimbă doar în cod, la publicare.</p>
     </section>
   );
 }

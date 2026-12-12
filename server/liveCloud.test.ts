@@ -1,13 +1,20 @@
-// Demo-ul live pe Vercel (abatere voită): starea în Redis, pașii recuperați după timp, scrierile simultane.
-// Redis-ul e un fals în memorie, care imită scriptul CAS și lasă cererile simultane să se amestece.
+// Demo-ul live cu starea în Redis: scrierea și citirea, ceasul (un pas doar la cererea operatorului), scrierile
+// simultane, motorul din memorie față de cel refăcut din jurnal și aplicația funcției. Redis-ul e un fals în memorie,
+// care imită scriptul CAS și lasă cererile simultane să se amestece. Cu 3.000 de oameni, ca testele să fie rapide;
+// alertele și telefoanele, pe 100.000 de oameni, sunt în daysim-live.test.ts.
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { enrich } from './ai';
-import { CAS, KEY, MAX_STEPS, catchUp, cloudApp, cloudStore, content, decode, encode, type Doc, type Redis } from './liveCloud';
-import { createState, decide, next, publicView, setVibe, start, tick, type State } from './sim';
+import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./ai', () => ({ enrich: vi.fn() }));
-const enrichMock = vi.mocked(enrich);
+vi.mock('./daysim', async (importOriginal) => {
+  const m = await importOriginal<typeof import('./daysim')>();
+  return { ...m, DEFAULT_CONFIG: { ...m.DEFAULT_CONFIG, people: 3000 } };
+});
+vi.mock('./ai', () => ({ enrich: vi.fn().mockRejectedValue(new Error('fără AI în test')) }));
+
+const { CAS, KEY, cloudApp, cloudStore, content, decode, encode } = await import('./liveCloud');
+const { STEP_MS, createState, publicView, replay, setVibe, start } = await import('./liveDay');
+type Redis = import('./liveCloud').Redis;
+type Doc = import('./liveCloud').Doc;
 
 function fakeRedis() {
   const data = new Map<string, string>();
@@ -30,93 +37,43 @@ function fakeRedis() {
   return { redis, data, ttl, calls };
 }
 
-// Bucla de pe laptop: un pas pe secundă; la alertă, AI-ul trece în „pending” (server/index.ts › runAi).
-const localTicks = (s: State, n: number) => {
-  for (let i = 0; i < n; i++) if (tick(s)) s.ai = 'pending';
-};
-const doc = (state: State): Doc => ({ v: 0, last: 0, epoch: 0, state });
-
-afterEach(() => enrichMock.mockReset());
-
-describe('demo-ul live pe Vercel: pașii recuperați după timp', () => {
-  it.each([1, 5, 12, 30, 150, MAX_STEPS + 1, 5000])('%i secunde dintr-odată = tot atâția pași unul câte unul', (n) => {
-    const a = createState();
-    start(a);
-    localTicks(a, n);
-    const b = doc(createState());
-    start(b.state);
-    catchUp(b, n * 1000 + 999);
-    expect(content(b)).toBe(content(doc(a)));
-    expect(b.last).toBe(n * 1000);
-  });
-
-  it('la fel după aprobare și faza următoare', () => {
-    const a = createState();
-    start(a);
-    localTicks(a, 20);
-    decide(a, true);
-    localTicks(a, 7);
-    next(a);
-    localTicks(a, 45);
-    const b = doc(createState());
-    start(b.state);
-    catchUp(b, 20_000);
-    decide(b.state, true);
-    catchUp(b, 27_500);
-    next(b.state);
-    catchUp(b, 72_400);
-    expect(content(b)).toBe(content(doc(a)));
-  });
-
-  it('înainte de start nu se fac pași, iar numărătoarea pornește de la start', () => {
-    const d = doc(createState());
-    expect(catchUp(d, 50_000)).toBeNull();
-    expect(d.last).toBe(50_000);
-    expect(content(d)).toBe(content(doc(createState())));
-  });
-
-  it('pasul care creează alerta întoarce datele pentru AI', () => {
-    const d = doc(createState());
-    start(d.state);
-    expect(catchUp(d, 11_000)).toBeNull();
-    const ai = catchUp(d, 12_000);
-    expect(ai?.input.facts.zoneId).toBe('center');
-    expect(d.state.ai).toBe('pending');
-  });
-});
-
-describe('demo-ul live pe Vercel: starea în Redis', () => {
+describe('demo-ul live: starea în Redis', () => {
   it('se păstrează la scriere și citire, cu participanții', () => {
     const s = createState();
     publicView(s, 'pid-aaaa1');
     setVibe(s, 'pid-aaaa1', 'party');
-    start(s);
-    localTicks(s, 15);
+    start(s, 1, 70, () => replay(s));
     const d: Doc = { v: 7, last: 123_000, epoch: 2, state: s };
     const back = decode(encode(d), 0);
-    expect(back.v).toBe(7);
-    expect(back.last).toBe(123_000);
-    expect(back.state.participants).toBeInstanceOf(Map);
-    expect(back.state.participants.get('pid-aaaa1')?.vibe).toBe('party');
+    expect([back.v, back.last, back.epoch]).toEqual([7, 123_000, 2]);
+    expect(back.state.participants['pid-aaaa1'].vibe).toBe('party');
+    expect(back.state.step).toBe(70);
     expect(content(back)).toBe(content(d));
+    // Starea veche din Redis (demo-ul de dinainte de unificare): stare nouă, aceeași versiune pentru CAS.
+    const old = decode(`9\n5\n${JSON.stringify({ epoch: 3, state: { phase: 'inflow', participants: [] } })}`, 77);
+    expect([old.v, old.last, old.epoch, old.state.phase, old.state.actions]).toEqual([9, 77, 4, 'idle', []]);
   });
 
-  it('fără schimbare nu se scrie; fiecare scriere pune expirarea de 12 ore', async () => {
+  it('ceasul: un pas doar la cererea operatorului, după 5 s; fără schimbare nu se scrie', async () => {
     const { redis, ttl, calls } = fakeRedis();
     let t = 1_000_000;
     const store = cloudStore(redis, () => t);
     await store.run((s) => s.phase); // prima cerere scrie starea inițială
     expect(ttl.get(KEY)).toBe(12 * 3600);
     calls.length = 0;
-    for (let i = 0; i < 5; i++) {
-      t += 3000;
-      await store.run((s) => s.phase); // înainte de start: nicio scriere
-    }
-    expect(calls).toEqual(Array(5).fill('GET'));
-    await store.run(start);
-    calls.length = 0;
-    await store.run((s) => s.phase); // aceeași secundă: niciun pas, nicio scriere
+    t += 30_000;
+    await store.run((s) => s.phase, true); // înainte de start: nicio scriere
     expect(calls).toEqual(['GET']);
+    await store.run((s, engine) => start(s, 0, 60, engine), true);
+    calls.length = 0;
+    expect(await store.run((s) => s.step, true)).toBe(60); // aceeași clipă: niciun pas, nicio scriere
+    expect(calls).toEqual(['GET']);
+    t += STEP_MS * 3;
+    expect(await store.run((s) => s.step)).toBe(60); // telefonul nu mișcă ceasul
+    expect(await store.run((s) => s.step, true)).toBe(61); // operatorul: un singur pas, oricât a trecut
+    expect(await store.run((s) => s.step, true)).toBe(61);
+    t += STEP_MS;
+    expect(await store.run((s) => s.step, true)).toBe(62);
   });
 
   it('cererile simultane nu se pierd', async () => {
@@ -125,71 +82,80 @@ describe('demo-ul live pe Vercel: starea în Redis', () => {
     const pids = Array.from({ length: 12 }, (_, i) => `pid-sim-${i}`);
     await Promise.all(pids.map((p) => store.run((s) => publicView(s, p))));
     await Promise.all(pids.map((p, i) => store.run((s) => setVibe(s, p, i % 2 ? 'relax' : 'pop'))));
-    const vibes = await store.run((s) => pids.map((p) => s.participants.get(p)?.vibe));
+    const vibes = await store.run((s) => pids.map((p) => s.participants[p]?.vibe));
     expect(vibes).toEqual(pids.map((_, i) => (i % 2 ? 'relax' : 'pop')));
   });
 
-  it('alerta: fără cheie AI rămâne pe reguli, cu motivul', async () => {
-    enrichMock.mockRejectedValue(new Error('lipsește ANTHROPIC_API_KEY'));
+  it('motorul din memorie și cel refăcut din jurnal dau aceeași stare', async () => {
+    const steps = async (instances: ReturnType<typeof cloudStore>[]) => {
+      let t = 1_000_000;
+      clock = t;
+      const next = (k: number) => instances[k % instances.length];
+      await next(0).run((s, engine) => start(s, 0, 60, engine), true);
+      await next(0).run((s) => publicView(s, 'pid-phone1'));
+      for (let k = 0; k < 6; k++) {
+        t += STEP_MS;
+        clock = t;
+        await next(k).run((s) => s.step, true);
+        await next(k + 1).run((s) => publicView(s, `pid-ph${k}xx`));
+      }
+      return next(0).run((s) => JSON.stringify(s));
+    };
+    let clock = 1_000_000;
+    const now = () => clock;
+    const one = fakeRedis().redis;
+    const warm = await steps([cloudStore(one, now)]);
+    const two = fakeRedis().redis;
+    const cold = await steps([cloudStore(two, now), cloudStore(two, now), cloudStore(two, now)]);
+    expect(JSON.parse(cold).step).toBe(66);
+    expect(cold).toBe(warm);
+  });
+
+  it('Reset păstrează participanții cu vibe-ul, fără oamenii din simulare', async () => {
     const { redis } = fakeRedis();
     let t = 1_000_000;
     const store = cloudStore(redis, () => t);
-    await store.run(start);
-    t += 12_000;
-    await store.run((s) => s.phase);
-    const s = await store.run((s) => s);
-    expect(s.alert).not.toBeNull();
-    expect([s.ai, s.aiNote]).toEqual(['rules', 'lipsește ANTHROPIC_API_KEY']);
-    expect(enrichMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('alerta: răspunsul AI se scrie, dar nu și după un Reset dat între timp', async () => {
-    const out = { summary: 'Rezumat AI.', recs: [] };
-    for (const withReset of [false, true]) {
-      let release!: () => void;
-      enrichMock.mockReturnValue(new Promise((r) => (release = () => r(out))));
-      const { redis } = fakeRedis();
-      let t = 1_000_000;
-      const store = cloudStore(redis, () => t);
-      await store.run((s) => publicView(s, 'pid-reset1'));
-      await store.run(start);
-      t += 12_000;
-      const waiting = store.run((s) => s.phase); // cererea care creează alerta așteaptă AI-ul
-      while (enrichMock.mock.calls.length === 0) await new Promise((r) => setTimeout(r, 1));
-      if (withReset) await store.reset();
-      release();
-      await waiting;
-      const s = await store.run((s) => s);
-      if (withReset) {
-        expect([s.phase, s.alert, s.ai]).toEqual(['idle', null, 'idle']);
-        expect(s.participants.has('pid-reset1')).toBe(true);
-      } else {
-        expect([s.alert?.summary, s.alert?.source, s.ai]).toEqual(['Rezumat AI.', 'ai', 'ai']);
-      }
-      enrichMock.mockReset();
-    }
+    await store.run((s) => setVibe(s, 'pid-keep01', 'relax'));
+    await store.run((s, engine) => start(s, 0, 60, engine), true);
+    await store.run((s) => publicView(s, 'pid-keep01'));
+    t += STEP_MS;
+    await store.run((s) => s.step, true);
+    expect(await store.run((s) => s.participants['pid-keep01'].agent)).toBeGreaterThanOrEqual(0);
+    await store.reset();
+    const s = await store.run((x) => x);
+    expect([s.phase, s.actions.length, s.participants['pid-keep01']]).toEqual([
+      'idle',
+      0,
+      { vibe: 'relax', agent: -1, zone: -1, target: -1, help: null },
+    ]);
   });
 });
 
-describe('demo-ul live pe Vercel: aplicația funcției', () => {
+describe('demo-ul live: aplicația funcției', () => {
   const serve = async (redis: Redis) => {
     const server = cloudApp(redis).listen(0);
     await new Promise((r) => server.once('listening', r));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     return { base, close: () => new Promise((r) => server.close(r)) };
   };
+  const post = (url: string, body: object = {}) =>
+    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-  it('aceleași rute ca pe laptop; QR-ul are adresa cererii', async () => {
+  it('rutele; QR-ul are adresa cererii', async () => {
     const { base, close } = await serve(fakeRedis().redis);
     try {
       const ops = await (await fetch(`${base}/api/ops/state`)).json();
-      expect(ops.publicUrl).toBe(`https://${base.slice('http://'.length)}/p`);
+      expect(ops.publicUrl).toBe(`${base}/p`);
       expect((await fetch(`${base}/api/state?pid=pid-app01`)).status).toBe(200);
-      const r = await fetch(`${base}/api/ops/start`, { method: 'POST' });
+      const r = await post(`${base}/api/ops/start`, { scenario: 1, from: 72 });
       expect([r.status, await r.json()]).toEqual([200, { error: null }]);
+      const after = await (await fetch(`${base}/api/ops/state`)).json();
+      expect([after.phase, after.scenario, after.handover, after.zones.length]).toEqual(['running', 1, '22:00', 14]);
+      const again = await post(`${base}/api/ops/start`);
+      expect([again.status, await again.json()]).toEqual([409, { error: 'Simularea rulează deja.' }]);
       const bad = await fetch(`${base}/api/vibe`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' });
       expect([bad.status, await bad.json()]).toEqual([400, { error: 'Cerere invalidă.' }]);
-      const unknown = await fetch(`${base}/api/ops/zbor`, { method: 'POST' });
+      const unknown = await post(`${base}/api/ops/zbor`);
       expect([unknown.status, await unknown.json()]).toEqual([404, { error: 'Acțiune necunoscută.' }]);
     } finally {
       await close();

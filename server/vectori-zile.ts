@@ -1,8 +1,47 @@
 // Ajutoare pentru testele care compară zilele simulate cu vectorii din kit, copiați în date/vectori/.
 import { readFileSync } from 'node:fs';
 import type { DayResult } from './daysim';
+import { SCENARIOS, type Scenario } from '../shared/world';
 
 const VECT = new URL('../date/vectori/', import.meta.url);
+
+// Scenariile din kit pentru care există vectori (08a §7): festivalul (ziua NIBIRU din aplicație), plus trei zile
+// scoase din aplicație, păstrate aici doar ca date de test, ca vectorii lor să verifice în continuare motorul.
+const at = (h: number, m = 0) => h * 60 + m;
+export const KIT_SCENARIOS: Scenario[] = [
+  SCENARIOS[0],
+  {
+    id: 'promenada',
+    title: 'Seară fără festival',
+    date: 'Luni, 19 iulie 2027',
+    about: 'Arena este închisă. Tot publicul stă pe Promenadă, iar Smiley cântă la Central Stage la 22:00.',
+    events: [
+      { venue: 'NIBIRU Central Stage', name: 'Smiley', start: at(22), end: at(23), pull: 3 },
+      { venue: 'Berăria NIBIRU by Ursus', name: 'Alex Botea', start: at(22), end: at(24), pull: 8, ticketShare: 0.06 },
+    ],
+  },
+  {
+    id: 'rock',
+    title: 'Weekend de festival rock',
+    date: 'Duminică, 1 august 2027',
+    about: 'Rock Days în Arena de la 18:00, Alex Velea la Central Stage și Tzancă Uraganu la Berărie.',
+    events: [
+      { venue: 'NIBIRU Arena', name: 'Rock Days', start: at(18), end: at(27), pull: 5, ticketShare: 0.3 },
+      { venue: 'NIBIRU Arena', name: 'Rock Days · oră de vârf (ipoteză)', start: at(21, 30), end: at(23, 30), pull: 12, ticketShare: 0.3 },
+      { venue: 'NIBIRU Central Stage', name: 'Alex Velea', start: at(22), end: at(23), pull: 2.2 },
+      { venue: 'Berăria NIBIRU by Ursus', name: 'Tzancă Uraganu', start: at(22), end: at(24), pull: 9, ticketShare: 0.07 },
+    ],
+  },
+  {
+    id: 'headliner',
+    title: 'Seară cu headliner',
+    date: 'Joi, 15 iulie 2027',
+    about:
+      'Programul din 15 iulie. În plus, la 00:30, când se termină ora de vârf Galaxia, o parte din publicul Arenei pleacă acasă în 30 de minute (ipoteză).',
+    events: SCENARIOS[0].events,
+    exitWave: { event: 'Galaxia · oră de vârf (ipoteză)' },
+  },
+];
 
 export const vectorCsv = (f: string) =>
   readFileSync(new URL(f, VECT), 'utf8')
