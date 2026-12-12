@@ -273,6 +273,7 @@ export interface DayResult {
   realism?: RealismResult;
   byStyle?: { id: string; name: string; people: number; avgSpend: number; balked: number; avgWaitMin: number }[];
   forecast?: ForecastScore;
+  altHiddenByQueue?: number; // 07, doar cu filtrul pornit
 }
 
 // O alertă aprobată (05 §4; 08c §2.4). Planul are zonele împărțirii ca indici.
@@ -793,6 +794,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
   const prizeSeries: number[] = [];
   let moved = 0;
   let pushRevenue = 0;
+  let altHidden = 0; // 07: alternativele ascunse de filtrul pe coadă
   const waitVenues = VENUES.filter((v) => v.cat === 'food' || v.cat === 'cafe').map((v) => v.id);
   const waitSeries: number[][] = [];
 
@@ -1108,7 +1110,19 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
         if (tb >= 0 && !((tickets[i] >> tb) & 1) && pullNow[v] > 0) continue;
         if (k >= 4 && vArea[v] !== area[i] && freeRoom[vArea[v]] === 0) continue;
         if (k === 6 && codes[v] === 0) continue;
-        const dist = REALISM ? NET[point[i]][v] : Math.hypot(px[i] - VENUES[v].x, py[i] - VENUES[v].y);
+        // 07 (F210A): alternativa 4–5 ascunsă dacă așteptarea estimată (formula de la cumpărare) > θ × toleranța categoriei.
+        if (
+          cfg.venueWaitFilter !== null &&
+          REALISM &&
+          forced < 0 &&
+          (k === 4 || k === 5) &&
+          rate[v] > 0 &&
+          (Math.max(0, vq[v] + served[v] + 1 - rate[v]) / rate[v]) * 5 > cfg.venueWaitFilter * QUEUE_TOLERANCE_MIN[vCat[v]]
+        ) {
+          altHidden++;
+          continue;
+        }
+        const dist =REALISM ? NET[point[i]][v] : Math.hypot(px[i] - VENUES[v].x, py[i] - VENUES[v].y);
         let score = STYLES
           ? logW[off + v] - (wWalk[i] * dist) / 600 + 0.7 * noise[i] * z(i, base + 8 + k) - styleCost(i, v, dist)
           : logW[off + v] - dist / 600 + 0.7 * z(i, base + 8 + k);
@@ -1417,6 +1431,7 @@ export function runDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DEFAU
     };
     result.waits = { venues: waitVenues, series: waitSeries };
     if (jackpot) result.prizeSeries = prizeSeries;
+    if (cfg.venueWaitFilter !== null) result.altHiddenByQueue = altHidden;
   }
   if (onSensors) {
     // Alertele pe estimare fără nicio alertă pe adevăr în aceeași zonă la cel mult 2 pași (și invers).

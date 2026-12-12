@@ -63,6 +63,15 @@ describe('01 · aceeași categorie devine bonus β = 2 (vectors-2027.json)', () 
   }
 });
 
+describe('07 · filtrul pe coada standului, θ = 0,5, peste β = 2 (vectors-filtru-2027.json)', () => {
+  for (const r of rows('vectors-filtru-2027.json')) {
+    it(`${r.scenario} ${r.variant}`, () => {
+      const d = day(r.scenario, r.variant);
+      expect([...kpi(d), d.altHiddenByQueue]).toEqual([r.crowdedPersonMin, r.balked, r.revenue, r.altHiddenByQueue]);
+    }, T);
+  }
+});
+
 describe('02 · timpul real la coadă = queuePersonMin / joined (asteptare-2027.json)', () => {
   for (const r of vectorJson('logica-v3/asteptare-2027.json').rows as Row[]) {
     it(`${r.scenario} ${r.variant}`, () => {

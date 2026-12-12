@@ -1090,6 +1090,10 @@ function ConfigCard({ initial, busy, onRun }: { initial: SimConfig; busy: boolea
             })}
           </div>
         </div>
+        {group('Filtrul pe coada standului (θ)', 'Filtrul pe coada standului', 'venueWaitFilter', [
+          [null, 'oprit'],
+          [0.5, 'θ = 0,5: fără alternative cu coada peste jumătate din răbdare'],
+        ])}
         {group('FLOW îi ține pe oameni departe de', 'Ce zone evită FLOW', 'penalizeBusy', [
           [false, 'zonele „Foarte aglomerat”'],
           [true, 'și zonele „Aglomerat”'],

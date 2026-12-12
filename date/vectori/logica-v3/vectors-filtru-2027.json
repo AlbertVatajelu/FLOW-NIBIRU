@@ -1,0 +1,55 @@
+{
+ "dataKind": "SYNTHETIC",
+ "engine": "BASELINE-1.0",
+ "source": "runDay, sămânța 2027, 100.000, RunOptions.experimental = { sameCategoryBonus: 2, venueWaitFilter: 0.5 }",
+ "population": 100000,
+ "seed": 2027,
+ "howToReproduceInLab": {
+  "flow": true,
+  "experimental": {
+   "sameCategoryBonus": 2,
+   "venueWaitFilter": 0.5
+  }
+ },
+ "fields": {
+  "crowdedPersonMin": "kpi.crowdedPersonMin",
+  "balked": "realism.venues.balked",
+  "revenue": "kpi.revenue",
+  "altHiddenByQueue": "experimental.altHiddenByQueue (alternative 4–5 ascunse de filtru)"
+ },
+ "crossCheck": "festival = rândul festival;2027;F210AC-t0.5-b2 din results/experiments/EXP-210-DEV-3/by-seed.csv",
+ "rows": [
+  {
+   "scenario": "festival",
+   "variant": "F210AC-t0.5-b2",
+   "crowdedPersonMin": 3421280,
+   "balked": 3549,
+   "revenue": 10484296,
+   "altHiddenByQueue": 16416
+  },
+  {
+   "scenario": "promenada",
+   "variant": "F210AC-t0.5-b2",
+   "crowdedPersonMin": 8464085,
+   "balked": 56482,
+   "revenue": 11944052,
+   "altHiddenByQueue": 15920
+  },
+  {
+   "scenario": "rock",
+   "variant": "F210AC-t0.5-b2",
+   "crowdedPersonMin": 3889960,
+   "balked": 5437,
+   "revenue": 10781780,
+   "altHiddenByQueue": 9592
+  },
+  {
+   "scenario": "headliner",
+   "variant": "F210AC-t0.5-b2",
+   "crowdedPersonMin": 3421280,
+   "balked": 3549,
+   "revenue": 10362018,
+   "altHiddenByQueue": 16416
+  }
+ ]
+}
