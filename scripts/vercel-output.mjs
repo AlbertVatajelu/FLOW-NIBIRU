@@ -51,16 +51,7 @@ writeFileSync(
         { src: '^/api/(.*)$', dest: '/api/live' },
         { handle: 'filesystem' },
         // Paginile aplicației (o singură pagină, alegerea se face în browser după cale).
-        { src: '^/(ops|user|metoda|live|vision), dest: '/index.html' },
-        { src: '^/p(/.*)?$', dest: '/index.html' },
-      ],
-    },
-    null,
-    2,
-  ),
-);
-console.log(`[FLOW] ${out} scris: paginile statice, funcția demo-ului live și rutele.`);
-, dest: '/index.html' },
+        { src: '^/(ops|user|metoda|live|vision)$', dest: '/index.html' },
         { src: '^/p(/.*)?$', dest: '/index.html' },
       ],
     },
