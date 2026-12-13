@@ -1,0 +1,91 @@
+/* FLOW Vision — etichetele de pe hartă (src/ui/labels.ts), stil Obsidian: [● Piațeta 80%].
+   Toate au aceeași înălțime, același padding orizontal, același punct de stare și cifre tabulare.
+   Poziția vine din JS, doar ca transform rotunjit la pixel (fără translate(-50%), care ar da jumătăți de pixel). */
+.fv-root .fv-labels {
+  --ml-h: 26px;
+  --ml-px: 10px;
+  --ml-gap: 6px;
+  --ml-dot: 8px;
+  --ml-fs: 12px;
+}
+
+.fv-root .fv-ml {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--ml-gap);
+  height: var(--ml-h);
+  margin: 0;
+  padding: 0 var(--ml-px);
+  border: 1px solid var(--ob-hair-strong, rgba(255, 255, 255, 0.16));
+  border-radius: var(--ob-r-sm, 8px);
+  background: var(--ob-surface-a, rgba(12, 16, 23, 0.92));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: var(--ob-text, #f5f7fa);
+  font-family: var(--fv-font);
+  font-size: var(--ml-fs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  font-kerning: normal;
+  text-transform: none;
+  -webkit-font-smoothing: antialiased;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-9999px, -9999px, 0);
+  transition: opacity 0.16s var(--ob-ease, ease);
+  will-change: transform;
+  z-index: 1;
+}
+.fv-root .fv-ml.fv-on { opacity: 1; }
+.fv-root .fv-ml-zone.fv-on { pointer-events: auto; cursor: pointer; }
+.fv-root .fv-ml > span { flex: none; display: block; line-height: 1; }
+
+/* indicatorul de stare: un singur punct CSS, aceeași mărime la toate nivelurile (starea în cuvinte: aria-label/title) */
+.fv-root .fv-ml-dot { flex: none; display: block; width: var(--ml-dot); height: var(--ml-dot); border-radius: 50%; background: var(--ml-c, var(--fv-liber, #74ca3b)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.fv-root .fv-ml[data-l='0'] { --ml-c: var(--fv-liber, #74ca3b); }
+.fv-root .fv-ml[data-l='1'] { --ml-c: var(--fv-aglomerat, #f5b83d); }
+.fv-root .fv-ml[data-l='2'] { --ml-c: var(--fv-foarte, #ff6a6a); }
+.fv-root .fv-ml-name { color: inherit; }
+.fv-root .fv-ml-pct { color: var(--ob-text-2, #a6afbd); }
+
+/* alertă FLOW activă (replay): bordura cyan și un romb mic (al doilea semn, pe lângă text în aria-label/title) */
+.fv-root .fv-ml-flag { display: none; flex: none; width: 6px; height: 6px; background: var(--ob-cyan-sel, #70ceff); transform: rotate(45deg); }
+.fv-root .fv-ml.fv-alert { border-color: rgba(112, 206, 255, 0.7); z-index: 2; }
+.fv-root .fv-ml.fv-alert .fv-ml-flag { display: block; }
+
+/* compactă: punct + procent (numele rămâne în aria-label și title) */
+.fv-root .fv-ml.fv-compact .fv-ml-name { display: none; }
+
+/* zona selectată: suprafața deschisă, ca în inspector */
+.fv-root .fv-ml.fv-sel { background: var(--ob-text, #f5f7fa); border-color: #fff; color: #0b0e13; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); z-index: 3; }
+.fv-root .fv-ml.fv-sel .fv-ml-pct { color: #3d4652; }
+.fv-root .fv-ml.fv-sel .fv-ml-dot { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); }
+
+.fv-root .fv-ml-zone:hover { border-color: rgba(255, 255, 255, 0.34); }
+.fv-root .fv-ml-zone.fv-sel:hover { border-color: #fff; }
+.fv-root .fv-ml-zone:focus { outline: none; }
+.fv-root .fv-ml-zone:focus-visible { outline: 2px solid var(--ob-cyan-sel, #70ceff); outline-offset: 2px; opacity: 1; }
+
+/* reperele: fără fundal, același rând de 26 px, text secundar (ierarhie sub zone) */
+.fv-root .fv-ml.fv-ml-lm { padding: 0 4px; border-color: transparent; background: none; box-shadow: none; color: var(--ob-text-2, #a6afbd); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 0 4px #000, 0 1px 2px #000; pointer-events: none; z-index: 0; }
+
+/* sonda de măsurare (invizibilă, nu ocupă loc vizibil) */
+.fv-root .fv-ml.fv-ml-probe { visibility: hidden; opacity: 0; width: max-content; transform: translate3d(-9999px, 0, 0); pointer-events: none; }
+.fv-root .fv-ml.fv-ml-probe > * { flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fv-root .fv-ml { transition: none; }
+}
+
+/* telefon: puțin mai mici (lățimile se remăsoară la resize) */
+@media (max-width: 760px) {
+  .fv-root .fv-labels { --ml-h: 24px; --ml-px: 8px; --ml-gap: 5px; --ml-dot: 7px; --ml-fs: 11px; }
+}

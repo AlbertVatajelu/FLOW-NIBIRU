@@ -27,6 +27,7 @@ import {
   type Venue,
 } from '../../shared/world';
 import { QrCard } from '../components/Cards';
+import { MapSwitch } from '../components/MapSwitch';
 import { ICONS, PhoneFrame, TabBar, type Tab } from '../components/Phone';
 import { SimBadge, StatusChip } from '../components/Status';
 import { Plus } from '../participant/ParticipantApp';
@@ -198,7 +199,9 @@ export function DayOps({ run, day, step, sos, setSos, jackpotStop, setJackpotSto
       <div className="o-grid o-grid-day">
         <section className="o-col">
           <div className="card">
-            <SimMap counts={seen} statuses={status} venues={d.venues} plain sos={sos ? sos.area : null} />
+            <MapSwitch source={{ run, day, step, estimate: true, alerts: true }}>
+              <SimMap counts={seen} statuses={status} venues={d.venues} plain sos={sos ? sos.area : null} />
+            </MapSwitch>
             <SimLegend plain />
           </div>
           <div className="card">
@@ -1038,15 +1041,17 @@ export function DayUser({ run, day, step, sos, setSos, jackpotStop, setDay }: Us
               </p>
             )}
             <div hidden={tab !== 'map'}>
-              <SimMap
-                counts={seen}
-                statuses={status}
-                venues={d.venues}
-                me={where}
-                route={route}
-                blind={!withFlow}
-                onVenue={showOnMap}
-              />
+              <MapSwitch source={{ run, day, step, estimate: true }} phone off={!withFlow}>
+                <SimMap
+                  counts={seen}
+                  statuses={status}
+                  venues={d.venues}
+                  me={where}
+                  route={route}
+                  blind={!withFlow}
+                  onVenue={showOnMap}
+                />
+              </MapSwitch>
             </div>
 
             {tab === 'map' && tv && info && !sos && (

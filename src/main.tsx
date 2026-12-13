@@ -14,6 +14,7 @@ import { isParticipantPath } from '../shared/routes';
 const Hud = lazy(() => import('./Hud').then((m) => ({ default: m.Hud })));
 const OpsDashboard = lazy(() => import('./ops/OpsDashboard').then((m) => ({ default: m.OpsDashboard })));
 const ParticipantApp = lazy(() => import('./participant/ParticipantApp').then((m) => ({ default: m.ParticipantApp })));
+const VisionPage = lazy(() => import('./VisionPage').then((m) => ({ default: m.VisionPage })));
 
 // Semnul de navigare din tastatură (04 §4): inelul de focus apare doar cu data-kbd.
 const root = document.documentElement;
@@ -24,14 +25,22 @@ window.addEventListener('pointerdown', () => root.removeAttribute('data-kbd'), t
 
 // Aplicația aleasă depinde doar de cale (04 §3).
 const path = window.location.pathname;
-const app = isParticipantPath(path) ? 'participant' : path === '/live' ? 'live' : 'hud';
+const app = isParticipantPath(path) ? 'participant' : path === '/live' ? 'live' : path === '/vision' ? 'vision' : 'hud';
 // Pe body: clasa „participant” pe /p, altfel „ops” (și operatorul live, și HUD-ul).
 document.body.classList.add(app === 'participant' ? 'participant' : 'ops');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Suspense fallback={null}>
-      {app === 'live' ? <OpsDashboard /> : app === 'participant' ? <ParticipantApp /> : <Hud />}
+      {app === 'live' ? (
+        <OpsDashboard />
+      ) : app === 'participant' ? (
+        <ParticipantApp />
+      ) : app === 'vision' ? (
+        <VisionPage />
+      ) : (
+        <Hud />
+      )}
     </Suspense>
   </StrictMode>,
 );

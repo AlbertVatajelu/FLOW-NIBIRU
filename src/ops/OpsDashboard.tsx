@@ -8,6 +8,7 @@ import { SCENARIOS, clockOf } from '../../shared/world';
 import { call, opsKey, setOpsKey } from '../api';
 import { QrCard, ResultsCard } from '../components/Cards';
 import { FestivalMap, MapLegend } from '../components/FestivalMap';
+import { MapSwitch } from '../components/MapSwitch';
 import { SimBadge, StatusChip } from '../components/Status';
 import { useFlowState } from '../useFlowState';
 
@@ -189,7 +190,9 @@ export function OpsDashboard() {
       <div className="o-grid">
         <div className="o-col">
           <section className="card">
-            <FestivalMap zones={state.zones} showDensity help={state.help.map((h) => h.zoneId)} />
+            <MapSwitch source={{ live: true, ops: true }}>
+              <FestivalMap zones={state.zones} showDensity help={state.help.map((h) => h.zoneId)} />
+            </MapSwitch>
             <MapLegend />
           </section>
           <section className="card">

@@ -218,6 +218,7 @@ export interface DayResult {
   jackpot: boolean;
   people: number;
   areaSeries: number[][];
+  od?: number[][]; // [pas][origine × 15 + destinație], 14 = în afara festivalului (FLOW Vision); lipsește din /api/sim/run
   dealsAt: number[][];
   revenueSeries: number[];
   lostSeries: number[];
@@ -652,6 +653,10 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
   let peakPresent = 0;
   const evPeak = new Int32Array(events.length);
   const areaSeries: number[][] = [];
+  // Fluxurile pe pas pentru FLOW Vision: odNow[o × (A+1) + d], indexul A = în afara festivalului. Se golește odată
+  // cu areaSeries, deci areaSeries[s] − areaSeries[s−1] = intrările − ieșirile din od[s], exact. Nu atinge zarul.
+  const odNow = new Int32Array((A + 1) * (A + 1));
+  const od: number[][] = [];
   const revenueSeries: number[] = [];
   const lostSeries: number[] = [];
 
@@ -731,6 +736,7 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
     if (t > lastExitArr) lastExitArr = t;
     state[i] = 2;
     if (!leaveZone) return;
+    odNow[area[i] * (A + 1) + A]++;
     count[area[i]]--;
     if (venue[i] >= 0) occ[venue[i]]--;
     venue[i] = -1;
@@ -1032,6 +1038,7 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
         for (let k = 0; k < n; k++) {
           const i = gateQ[g][gateHead[g] + k];
           state[i] = 1;
+          odNow[A * (A + 1) + area[i]]++;
           count[area[i]]++;
           freeFrom[i] = s + 1;
           const w = (s - arrive[i]) * 5;
@@ -1055,6 +1062,7 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
       if (st !== 1) {
         if (REALISM || arrive[i] > s) continue;
         state[i] = 1; // fără REALISM: intră direct în zona porții
+        odNow[A * (A + 1) + area[i]]++;
         count[area[i]]++;
         freeFrom[i] = s + 1;
         continue;
@@ -1210,6 +1218,7 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
         freeFrom[i] = s + Math.max(1, walkSteps);
         continue;
       }
+      odNow[from * (A + 1) + to]++;
       count[from]--;
       count[to]++;
       if (venue[i] >= 0) occ[venue[i]]--;
@@ -1330,6 +1339,8 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
       if (m >= e.start && m < e.end && occ[evVenue[k]] > evPeak[k]) evPeak[k] = occ[evVenue[k]];
     });
     areaSeries.push(Array.from(count));
+    od.push(Array.from(odNow));
+    odNow.fill(0);
     revenueSeries.push(Math.round(revenue));
     lostSeries.push(lostSales);
     if (jackpot) prizeSeries.push(prizes);
@@ -1410,6 +1421,7 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
       jackpot: mode.jackpot,
       people: N,
       areaSeries,
+      od,
       dealsAt: flow ? dealsAt : areaSeries.map(() => []),
       revenueSeries,
       lostSeries,
@@ -1590,6 +1602,8 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
     result,
     view,
     done: () => s,
+    // FLOW Vision în ziua live: ce a văzut FLOW pe zone la pașii făcuți (estimarea; fără senzori, adevărul). Doar citește.
+    seenSeries: (): number[][] => (onSensors ? estSeries.map((r) => r.map((z) => z[0])) : areaSeries.map((r) => [...r])),
     approve: (a: number) => verdict(a, 1),
     reject: (a: number) => verdict(a, 2),
     setOffers: (on: boolean) => void (offersOn = on),

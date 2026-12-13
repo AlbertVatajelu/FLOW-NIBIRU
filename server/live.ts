@@ -18,6 +18,7 @@ import {
   setShare,
   setVibe,
   start,
+  visionView,
   type Engine,
   type Outcome,
   type State,
@@ -109,6 +110,10 @@ export function liveRoutes(store: LiveStore, publicP: (req: express.Request) => 
   });
 
   r.get('/api/ops/state', async (req, res) => void res.json(await store.run((s) => opsView(s, publicP(req)), true)));
+
+  // Harta 3D: fără pas de ceas; alertele doar pe ruta operatorului (cu cheia)
+  r.get('/api/vision', async (_req, res) => void res.json(await store.run((s) => visionView(s, false))));
+  r.get('/api/ops/vision', async (_req, res) => void res.json(await store.run((s) => visionView(s, true))));
 
   r.post('/api/ops/:action', async (req, res) => {
     const body = req.body ?? {};

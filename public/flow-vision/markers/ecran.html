@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLOW Vision · marker pe ecran</title>
+<style>
+html,body{margin:0;height:100%;background:#fff;font-family:system-ui,Arial,sans-serif;color:#1d2a33}
+.wrap{position:fixed;inset:0;display:grid;place-items:center;padding:2vmin}
+img{width:min(96vw,calc(96vh * 297 / 210));height:auto;display:block}
+.tip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);background:#1d2a33;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;cursor:pointer}
+</style></head><body>
+<div class="wrap"><img src="flow-marker-a4.svg" alt="Planșa-marker FLOW Vision: patru markere ArUco și conturul festivalului"></div>
+<div class="tip" id="tip">Luminozitate maximă, fără reflexii. Atinge pentru ecran complet · ascunde mesajul</div>
+<script>
+const tip=document.getElementById('tip');
+tip.onclick=async()=>{tip.remove();try{await document.documentElement.requestFullscreen()}catch(e){}};
+// ecranul rămâne aprins cât timp pagina e deschisă (dacă browserul permite)
+if('wakeLock' in navigator){navigator.wakeLock.request('screen').catch(()=>{})}
+</script></body></html>

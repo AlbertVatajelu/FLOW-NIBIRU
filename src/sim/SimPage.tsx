@@ -1,6 +1,7 @@
 // Secțiunea Simulare (`/`): zilele, Configurarea și rapoartele zilei alese (10a A3–A4).
 import type { DayResult, SimConfig, SimRun, Spread } from '../../server/daysim';
 import { AREAS, COMMERCE, DAYS, SCENARIOS, PERSONAS, VENUES, dayOf } from '../../shared/world';
+import { MapSwitch } from '../components/MapSwitch';
 import { SimBadge } from '../components/Status';
 import { alertsInHour, statusesAt, truthAt } from './DayViews';
 import { BalkChannelsCard, ModesCard, ValidatedCard } from './LabCards';
@@ -119,11 +120,13 @@ function DayView({ run, day, step }: { run: SimRun; day: number; step: number })
         <SimBadge text="REZULTATE SIMULATE" />
       </header>
       <div className="card">
-        <SimMap
-          counts={truthAt(d, step)}
-          statuses={statusesAt(d, step, run.config.hysteresis, truthAt)}
-          venues={d.venues}
-        />
+        <MapSwitch source={{ run, day, step }}>
+          <SimMap
+            counts={truthAt(d, step)}
+            statuses={statusesAt(d, step, run.config.hysteresis, truthAt)}
+            venues={d.venues}
+          />
+        </MapSwitch>
         <SimLegend />
       </div>
       {d.flow && <CompareCard run={run} d={d} pair={pair} />}

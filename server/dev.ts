@@ -6,6 +6,7 @@ import { Worker } from 'node:worker_threads';
 import { DEFAULT_CONFIG, type SimRun } from './daysim';
 import { cloudApp, memoryRedis } from './liveCloud';
 import { readSimCache, simKey, writeSimCache } from './simCache';
+import { withoutOd } from '../shared/vision';
 
 try {
   process.loadEnvFile();
@@ -37,7 +38,12 @@ else {
   worker.on('exit', () => (busy = false));
 }
 app.get('/api/sim', (_req, res) => void res.json({ busy, runId, defaults: DEFAULT_CONFIG, livePort: 0, static: true }));
-app.get('/api/sim/run', (_req, res) => void res.json(run));
+app.get('/api/sim/run', (_req, res) => void res.type('json').send(JSON.stringify(run, withoutOd)));
+// Fluxurile zilei k pentru FLOW Vision (pe Vercel: dist/sim/mobility-k.json, scris de scripts/sim-static.mts).
+app.get('/api/sim/mobility/:k', (req, res) => {
+  const od = run?.days[Number(req.params.k)]?.od;
+  return void (od ? res.json(od) : res.status(404).json({ error: 'Fluxurile nu sunt gata.' }));
+});
 
 // ---- Demo-ul live: aceeași funcție ca pe Vercel ----
 app.use(cloudApp(memoryRedis()));

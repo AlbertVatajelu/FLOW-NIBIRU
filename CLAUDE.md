@@ -40,7 +40,7 @@ FLOW: aglomerația în stațiunea NIBIRU. HUD (React + Vite), demo live pentru o
 - `npm run dev` (`server/dev.ts`): totul pe http://localhost:3000, ca pe Vercel: HUD-ul, `/live` operatorul, `/p` telefonul; demo-ul live e aceeași funcție ca pe Vercel, cu Redis în memorie (niciodată baza din producție). După schimbări în `server/` sau `shared/` se repornește.
   - Cele 4 zile vin din `.cache/sim.json` dacă `DEFAULT_CONFIG`, `shared/` și `server/daysim.ts` nu s-au schimbat (`server/simCache.ts`); altfel se calculează pe un fir separat (~50 s) și se salvează. Recalculare forțată: se șterge `.cache/`.
 - Browserul din aplicație: `preview_start` „flow” (singura intrare din `.claude/launch.json`).
-- Teste, toate cu `--bail=1`: `npm test` cele rapide, fără `server/daysim*` (~4 s); `npm run test:sim` simularea pe zile față de vectori și demo-ul live la 100.000 de oameni (`daysim-live.test.ts`; ~1 min); `npm run test:all` toate. `npm run typecheck`: tsc fără emitere; `scripts/` nu e inclus.
+- Teste, toate cu `--bail=1`: `npm test` cele rapide, fără `server/daysim*` (~4 s); `npm run test:sim` simularea pe zile față de vectori și demo-ul live la 100.000 de oameni (`daysim-live.test.ts`; ~1 min); `npm run test:vision` testele hărții 3D (`src/vision/tests`, ~6 s); `npm run test:all` toate. `npm run typecheck`: tsc fără emitere; `scripts/` nu e inclus.
   - `scripts/sensibilitate.ts` se verifică cu `npx tsc --ignoreConfig --noEmit --strict --target ES2022 --module ESNext --moduleResolution Bundler --skipLibCheck --types node scripts/sensibilitate.ts` și se rulează cu `npx tsx scripts/sensibilitate.ts` (~5 min).
 - `npm run build`: fiecare pagină are pachetul ei (`React.lazy` în `src/main.tsx`; CSS-ul Leaflet se importă acolo primul, pentru ordinea din cascadă). Producția e doar Vercel (`vercel.json`: build, `scripts/sim-static.mts`, `scripts/vercel-output.mjs`).
 - Capturile cu Chrome fără fereastră (`capturi-noi/`): memoria „flow-verificare-capcane”.
@@ -50,6 +50,7 @@ FLOW: aglomerația în stațiunea NIBIRU. HUD (React + Vite), demo live pentru o
 - `shared/`: regulile (`rules.ts`), lumea (`world.ts`: cele 2 scenarii, NIBIRU și BP, și cele 4 zile; lista `RAW` e generată de `scripts/lume-din-csv.mjs`), harta (`mapReal.ts`, generată de `scripts/harta-osm.mjs`, nu se editează de mână), aleile (`paths.ts`), senzorii, estimatorul, prognoza, harta demo-ului live (`fixture.ts`: cele 14 zone, vibe-urile, traseele).
 - `server/`: simularea pe zile (`daysim.ts`: `createDay` pe pași, `runDay`, `runAll`; `DEFAULT_CONFIG` = FINAL+F, `KIT_CONFIG` doar pentru vectori); demo-ul live pe același motor (`liveDay.ts`: starea, jurnalul acțiunilor, vederile), rutele (`live.ts`), starea în Redis și ceasul (`liveCloud.ts`, intrarea Vercel `liveVercel.ts`); AI-ul (`ai.ts`); lucrul local (`dev.ts`, cu `simWorker.ts` și `simCache.ts`).
 - `src/`: `participant/` (`/p`), `ops/` (`/live`), `Hud.tsx` și `sim/` (HUD-ul), `components/`, `map/`, `styles/` (`tokens.css`, `app.css`, `participant.css`).
+- Harta 3D/AR: `src/vision/` e FLOW Vision, modulul colegului (modificările marcate `// FLOW:`), cu resursele în `public/flow-vision/`. Comutatorul 2D/3D/AR e în `src/components/MapSwitch.tsx`, pagina din QR în `src/VisionPage.tsx` (`/vision`), iar convertorul datelor în `shared/vision.ts`.
 - `date/vectori/`: vectorii de verificare, citiți de teste prin `server/vectori-zile.ts` (acolo stau și `KIT_SCENARIOS`: festivalul plus zilele promenada, rock și headliner, scoase din aplicație, păstrate doar pentru vectori). Datele hărții și ale lumii: `scripts/data/`.
 
 ## Capcane tehnice
@@ -58,6 +59,9 @@ FLOW: aglomerația în stațiunea NIBIRU. HUD (React + Vite), demo live pentru o
 - Textul cu backtick-uri nu se pune niciodată între ghilimele duble într-o comandă bash: bash îl execută (așa a pornit o publicare nedorită pe Vercel). Notele se editează cu unealta de editare.
 - Simularea pe zile e deterministă și verificată la cifră față de vectori (cu `KIT_CONFIG` și `KIT_SCENARIOS`). O schimbare în `shared/` (lume, reguli, prognoză, senzori, estimator) sau în `server/daysim.ts` poate strica testele cu vectori; e voie, dar se spune.
 - Demo-ul live = ziua „cu FLOW” din HUD: până la ora preluării decide regula automată, apoi operatorul. Acțiunile intră în jurnal cu pasul lor, cu valorile hotărâte (zona, omul, locul), iar `view()` nu are voie să schimbe nimic: altfel refacerea din jurnal pe Vercel nu mai dă aceeași zi (`daysim-live.test.ts` verifică).
+- Harta 3D (Vision) primește cifre doar prin `shared/vision.ts`, din motorul nostru.
+  - Replay-ul și fluxurile din pachetul lui Vision nu se copiază: au aceeași sămânță (2027), deci ar trece verificarea și s-ar desena peste cifrele noastre.
+  - Estimarea nu se amestecă cu adevărul: în modul estimare, A = B = ce vede FLOW, fără fluxuri.
 - `REALISM` și `STYLES` (în `shared/world.ts`) rămân constante; celelalte combinații se testează cu `vi.mock`, în `daysim-m.test.ts` și `daysim-r.test.ts`. Un fișier de test nu se importă din altul; ajutoarele comune sunt în `server/vectori-zile.ts`.
 - Harta are două scări: 0,5 m pe unitate în simularea pe zile și în telefonul din HUD; 0,503 în demo-ul live și pe `/p`. Nu se unifică.
 - Clasele CSS sunt globale: stilurile de pe `/p` nu au voie să repete nume din HUD sau de la operator.

@@ -1,0 +1,33 @@
+/*
+ * AR pe masă (WebXR): stratul DOM peste imaginea camerei. Elementul e rădăcina „dom-overlay” a sesiunii: în timpul
+ * sesiunii browserul îl arată pe tot ecranul, transparent, peste cameră. Butoane mari (cel puțin 44 px), jos.
+ */
+.fv-xr {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: transparent; color: #fff;
+  font-family: var(--fv-font, system-ui, sans-serif);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
+}
+/* în sesiune, restul aplicației (etichete, panouri, timeline) nu are rost peste cameră: ascuns, nu demontat */
+.fv-root.fv-xr-live > :not(.fv-xr):not(.fv-canvas) { visibility: hidden !important; }
+/* cât timp telefonul pornește sesiunea (sau cere permisiunea), aplicația de dedesubt se estompează */
+.fv-xr[data-s='starting'] { background: rgba(0, 0, 0, 0.72); justify-content: center; }
+.fv-xr-hint {
+  max-width: min(92vw, 440px); padding: 10px 16px; font-size: 15px; line-height: 1.35; text-align: center; font-weight: 600;
+}
+.fv-xr-hint[data-h='tap'] { border-color: rgba(188, 231, 255, 0.55); color: var(--fv-flow, #bce7ff); }
+.fv-xr-hint[data-h='lost'] { border-color: rgba(245, 184, 61, 0.6); }
+.fv-xr-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+  max-width: min(96vw, 560px); padding: 8px; margin-top: auto;
+}
+.fv-xr-bar .fv-btn { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.fv-xr-clock { min-width: 58px; text-align: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.fv-xr-hint[hidden], .fv-xr-bar[hidden] { display: none; }
+@media (max-width: 380px) {
+  .fv-xr-bar { gap: 6px; padding: 6px; }
+  .fv-xr-bar .fv-btn { padding: 8px 10px; font-size: 13px; }
+}

@@ -6,6 +6,7 @@ import { venueInfo } from '../../shared/venueInfo';
 import { AREAS, CATS, CAT_LABEL, CAT_SHORT, VENUES, type Cat } from '../../shared/world';
 import { ResultsCard } from '../components/Cards';
 import { FestivalMap, MapLegend } from '../components/FestivalMap';
+import { MapSwitch } from '../components/MapSwitch';
 import { StatusChip } from '../components/Status';
 import { anchor, pathTo, type Participant } from './data';
 import { DealCard } from './Deals';
@@ -168,18 +169,20 @@ export function MapPage({
   return (
     <div className="map-stage">
       <div className="map-col">
-        <FestivalMap
-          zones={state.zones}
-          me={me.zoneId}
-          route={route}
-          onVenue={pick}
-          cat={cat}
-          picked={venue ? venue.id : null}
-          offer={offerVisible ? state.deal!.zoneId : null}
-          onOffer={() => pick('offer')}
-          friend={state.friend.friend?.zoneId ?? null}
-          pad={pad}
-        />
+        <MapSwitch source={{ live: true }} phone>
+          <FestivalMap
+            zones={state.zones}
+            me={me.zoneId}
+            route={route}
+            onVenue={pick}
+            cat={cat}
+            picked={venue ? venue.id : null}
+            offer={offerVisible ? state.deal!.zoneId : null}
+            onOffer={() => pick('offer')}
+            friend={state.friend.friend?.zoneId ?? null}
+            pad={pad}
+          />
+        </MapSwitch>
         <div className="fchips" role="group" aria-label="Ce standuri apar pe hartă">
           <button className="fchip" aria-pressed={!cat} onClick={() => setCat(null)}>
             Toate

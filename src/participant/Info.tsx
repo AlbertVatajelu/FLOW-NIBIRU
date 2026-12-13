@@ -6,6 +6,7 @@ import { ENTRANCES } from '../../shared/mapReal';
 import { HELP } from '../../shared/paths';
 import type { PublicState } from '../../shared/types';
 import { FestivalMap } from '../components/FestivalMap';
+import { MapSwitch } from '../components/MapSwitch';
 import { SimBadge } from '../components/Status';
 import { pathTo } from './data';
 import { Link, type Page } from './route';
@@ -60,7 +61,9 @@ export function Info({
         <h2>Puncte de ajutor</h2>
         <p className="muted small">NIBIRU, Costinești. De la {zoneById(me.zoneId).name}, pe alei:</p>
         <div className="info-map">
-          <FestivalMap zones={state.zones} me={me.zoneId} points={helpPoints} />
+          <MapSwitch source={{ live: true }} phone>
+            <FestivalMap zones={state.zones} me={me.zoneId} points={helpPoints} />
+          </MapSwitch>
         </div>
         <ul className="rows">
           {helpPoints.map((h, i) => (

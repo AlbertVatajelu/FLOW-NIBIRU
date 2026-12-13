@@ -76,6 +76,7 @@ export interface State {
   ai: 'idle' | 'pending' | 'ai' | 'rules';
   aiNote: string | null;
   without: number[][] | null; // oamenii pe zone, pe pași, în aceeași zi fără FLOW
+  seen?: number[][]; // ce a văzut FLOW pe zone, la pașii făcuți (harta 3D, /api/vision); lipsește din stările vechi
   livePeak: number[];
   participants: Record<string, Participant>;
   claims: (Claim & { v: number })[];
@@ -223,6 +224,7 @@ export function tick(s: State, e: Engine): number[] {
   }
   s.step = e.day.done();
   s.view = e.day.view();
+  s.seen = e.day.seenSeries();
   s.view.zones.forEach((z, a) => (s.livePeak[a] = Math.max(s.livePeak[a], z.people)));
   for (const al of s.view.alerts) {
     if (al.step !== s.step - 1) continue;
@@ -251,6 +253,7 @@ export function start(s: State, scenario: number, from: number, engine: () => En
   s.without = runDay(SCENARIOS[scenario], NO_FLOW, DEFAULT_CONFIG).areaSeries;
   const e = engine();
   s.view = e.day.view();
+  s.seen = e.day.seenSeries();
   s.livePeak = s.view.zones.map((z) => z.people);
   logEvent(s, `Pornit: ${SCENARIOS[scenario].title}. Până la ${clockOf(from)} a decis regula automată; de acum decizi tu.`);
   notePending(s, null);
@@ -547,6 +550,19 @@ function results(s: State): Results | null {
     followed: Object.values(s.participants).filter((p) => p.target >= 0).length,
   };
 }
+
+// Harta 3D (FLOW Vision): ce a văzut FLOW pe zone, doar din stare, fără motor. Alertele doar operatorului, fără plan (R7).
+export function visionView(s: State, ops: boolean) {
+  return {
+    phase: s.phase,
+    scenario: s.scenario,
+    seed: DEFAULT_CONFIG.seed,
+    people: DEFAULT_CONFIG.people,
+    seen: s.phase === 'idle' ? [] : (s.seen ?? []),
+    alerts: ops ? (s.view?.alerts ?? []).map((a) => ({ step: a.step, until: a.until, areaIndex: a.areaIndex })) : [],
+  };
+}
+export type VisionLive = ReturnType<typeof visionView>;
 
 // Vederea participantului: mesajul și recomandarea doar după aprobarea operatorului (03 R1). Planul nu pleacă.
 export function publicView(s: State, pid: string): PublicState | null {

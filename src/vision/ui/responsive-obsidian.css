@@ -1,0 +1,263 @@
+/* responsive-obsidian: Obsidian (sprint). Încărcat din FlowVision.ts după styles.css.
+   Stratul de adaptare (Agent 7): doar ecrane mici / scunde / AR, peste clasele celorlalte componente
+   (bara de sus .fv-topbar, uneltele .fv-toolbar, redarea .fv-pb, legenda .fv-lg, inspectorul .fv-ins).
+   Reguli: fără touch-action pe canvas (pinch, rotirea și harta rămân la OrbitControls),
+   fără blur nou, zone sigure prin env(safe-area-inset-*), ținte de atingere de cel puțin 44 px. */
+
+/* =====================================================================================
+   1. Telefon în portret și ferestre înguste (≤ 760 px)
+   Rândul 1 (bandă): FLOW + insigna la stânga; QR / Setări / Prezentare la dreapta.
+   Rândul 2: modurile (Hartă · 3D · AR) la stânga, uneltele hărții pe orizontală la dreapta.
+   Sub rândul 2: legenda (i) + atribuirea la stânga, „Live de pe laptop” la dreapta.
+   Jos: redarea; deasupra ei, inspectorul ca foaie de jos („Detalii” o extinde până sub rândul 2).
+   ===================================================================================== */
+@media (max-width: 760px) {
+  .fv-root {
+    --ob-top-h: 52px;
+    --ob-m-st: env(safe-area-inset-top, 0px);
+    --ob-m-l: calc(env(safe-area-inset-left, 0px) + 8px);
+    --ob-m-r: calc(env(safe-area-inset-right, 0px) + 8px);
+    --ob-m-b: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    --ob-m-row2: calc(var(--ob-m-st) + 58px);
+    --ob-m-under: calc(var(--ob-m-st) + 112px);
+    --ob-m-tl: var(--fv-tl-h, 104px);
+    /* cât poate urca o foaie de jos: până sub rândul 2 */
+    --ob-m-sheet-max: calc(100% - var(--ob-m-under) - var(--ob-m-tl) - var(--ob-m-b) - 12px);
+  }
+
+  /* ---- rândul 1: banda de sus trece sub decupajul ecranului; insigna se poate rupe pe două rânduri */
+  .fv-root .fv-brand.fv-topbar {
+    height: calc(var(--ob-top-h) + var(--ob-m-st)); padding-top: var(--ob-m-st);
+    padding-left: var(--ob-m-l); padding-right: calc(var(--ob-m-r) + 152px); gap: 8px;
+  }
+  .fv-root .fv-topbar .fv-badge { white-space: normal; min-width: 0; line-height: 1.15; font-size: 9px; letter-spacing: 0.06em; padding: 3px 8px; border-radius: var(--ob-r-sm, 8px); }
+  .fv-root .fv-top-right { top: calc(var(--ob-m-st) + 4px); right: var(--ob-m-r); gap: 4px; }
+  .fv-root .fv-top-right > button, .fv-root .fv-top-right .fv-iconbtn { width: 44px; height: 44px; min-width: 44px; padding: 0; }
+
+  /* ---- rândul 2: modurile (stânga) */
+  .fv-root .fv-modes { top: var(--ob-m-row2); left: var(--ob-m-l); right: auto; transform: none; padding: 2px; background: var(--ob-surface-a, rgba(12, 16, 23, 0.92)); }
+  .fv-root .fv-modes button { min-height: 44px; min-width: 44px; padding: 0 12px; }
+
+  /* ---- uneltele hărții: coloană verticală compactă pe marginea din dreapta, sub banda de sus
+     (modurile sunt în stânga rândului 2, deci nu se suprapun la nicio lățime) */
+  .fv-root .fv-toolbar {
+    top: var(--ob-m-row2); right: var(--ob-m-r); left: auto; bottom: auto;
+    width: auto; height: auto; flex-direction: column; align-items: center; padding: 2px; gap: 0; border-radius: var(--ob-r-md, 12px);
+  }
+  .fv-root .fv-toolbar .fv-tool { width: 44px; height: 44px; min-width: 44px; }
+  .fv-root .fv-toolbar .fv-tool-sep { width: 22px; height: 1px; margin: 2px auto; }
+
+  /* ---- sub rândul 2: legenda compactă (i) + © OpenStreetMap, mereu vizibilă (nu sub foaia de jos) */
+  .fv-root .fv-legend.fv-lg { top: var(--ob-m-under); bottom: auto; left: var(--ob-m-l); }
+  .fv-root .fv-lg .fv-lg-pop { top: calc(100% + 8px); bottom: auto; width: min(310px, calc(100vw - 16px)); max-height: var(--ob-m-sheet-max); overscroll-behavior: contain; }
+  .fv-root .fv-lg .fv-lg-info { width: 44px; height: 44px; }
+
+  /* ---- „● Live de pe laptop” (?follow=1): în rândul 2, între moduri și coloana de unelte */
+  .fv-root .fv-follow { top: calc(var(--ob-m-row2) + 6px); left: auto; right: calc(var(--ob-m-r) + 56px); transform: none; max-width: calc(100% - 166px - 56px - 24px); min-height: 36px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---- mesajele scurte (toast): sub rândul legendei, nu peste moduri / acțiunile AR */
+  .fv-root .fv-toast { top: calc(var(--ob-m-under) + 82px); left: var(--ob-m-l); right: var(--ob-m-r); transform: none; width: max-content; max-width: calc(100% - 16px); margin: 0 auto; }
+
+  /* ---- panouri care se deschid de sus (setări, QR): sub rândul 2, până deasupra redării */
+  .fv-root .fv-settings, .fv-root .fv-qr {
+    top: var(--ob-m-under); left: var(--ob-m-l); right: var(--ob-m-r); width: auto;
+    max-height: var(--ob-m-sheet-max); overscroll-behavior: contain;
+  }
+
+  /* ---- redarea: ținte de 44 px, ora mare, zona sigură de jos */
+  .fv-root .fv-timeline.fv-pb { left: var(--ob-m-l); right: var(--ob-m-r); bottom: var(--ob-m-b); padding: 4px 10px 4px; row-gap: 0; }
+  .fv-root .fv-pb .fv-pb-btn { width: 44px; height: 44px; }
+  .fv-root .fv-pb .fv-pb-play { width: 44px; height: 44px; }
+  .fv-root .fv-pb .fv-pb-hhmm { font-size: 28px; }
+  .fv-root .fv-pb .fv-pb-ab button { height: 40px; min-width: 44px; }
+  .fv-root .fv-pb .fv-pb-scrub { padding-top: 0; gap: 1px; }
+  /* axa: zona de atingere mai înaltă decât linia (vizual nu se schimbă) */
+  .fv-root .fv-pb .fv-pb-track { top: -10px; bottom: -10px; }
+
+  /* ---- inspectorul: foaie de jos peste redare */
+  .fv-root .fv-panel.fv-ins {
+    left: var(--ob-m-l); right: var(--ob-m-r);
+    bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 6px);
+    max-height: var(--ob-m-sheet-max);
+  }
+  .fv-root .fv-ins .fv-ins-more { min-height: 44px; }
+  .fv-root .fv-ins .fv-ins-close { width: 44px; height: 44px; }
+  /* strânsă (implicit): doar numele, procentul și starea + „Detalii” (≈ 160 px, nu jumătate de ecran) */
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-eyebrow,
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-meta,
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-pop,
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-meter { display: none; }
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-head { border-bottom: 0; padding-bottom: 2px; margin-bottom: 4px; min-height: 40px; display: flex; align-items: center; }
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-name { margin-top: 0; }
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-close { top: -2px; }
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-more { margin-top: 8px; }
+  /* mânerul și antetul: trase în sus / jos extind / strâng foaia (sheet-drag.ts); atingerea comută.
+     touch-action doar aici (nu pe canvas), ca gestul să nu devină derulare */
+  .fv-root .fv-ins .fv-ins-grip { box-sizing: content-box; padding: 8px 40px; margin: -8px auto 2px; background-clip: content-box; cursor: grab; touch-action: none; }
+  .fv-root .fv-ins .fv-ins-head { touch-action: none; }
+
+  /* ---- busola: deasupra redării, în colțul din dreapta */
+  .fv-root .fv-compass { right: var(--ob-m-r); bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 8px); }
+
+  /* ---- directorul de locuri: foaie de jos, ca inspectorul */
+  .fv-root .fv-shops {
+    left: var(--ob-m-l); right: var(--ob-m-r);
+    bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 6px);
+    max-height: var(--ob-m-sheet-max);
+  }
+
+  /* ---- prezentarea: deasupra redării */
+  .fv-root .fv-present-bar.fv-pr { bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 8px); width: auto; left: var(--ob-m-l); right: var(--ob-m-r); transform: none; max-width: none; }
+  .fv-root .fv-pr .fv-pr-btn { min-height: 44px; min-width: 44px; }
+
+  /* ---- AR pe telefon: rândul 2 devine starea urmăririi, dedesubt acțiunile (Recentrează, Setări, Ieși) */
+  .fv-root .fv-ar-status {
+    top: var(--ob-m-row2); left: var(--ob-m-l); right: var(--ob-m-r); transform: none; width: max-content; max-width: calc(100% - 16px); margin: 0 auto;
+    min-height: 36px; max-height: 48px; overflow: hidden; font-size: 12px; line-height: 1.25; padding: 6px 12px;
+  }
+  .fv-root .fv-ar-actions { top: calc(var(--ob-m-row2) + 54px); max-width: calc(100% - 16px); }
+  /* legenda (i) + atribuirea coboară sub acțiunile AR */
+  .fv-root.fv-ar-live .fv-legend.fv-lg { top: calc(var(--ob-m-row2) + 104px); }
+  .fv-root.fv-ar-live .fv-toast { top: calc(var(--ob-m-row2) + 184px); }
+  .fv-root .fv-ar-actions .fv-btn { min-height: 44px; padding: 8px 12px; }
+  .fv-root .fv-ar-settings, .fv-root .fv-ar-diag {
+    left: var(--ob-m-l); right: var(--ob-m-r); top: calc(var(--ob-m-row2) + 104px);
+    max-height: calc(100% - var(--ob-m-row2) - 104px - var(--ob-m-tl) - var(--ob-m-b) - 12px);
+    overscroll-behavior: contain;
+  }
+  .fv-root .fv-ar-sheet { top: var(--ob-m-row2); max-height: calc(100% - var(--ob-m-row2) - var(--ob-m-tl) - var(--ob-m-b) - 12px); overscroll-behavior: contain; }
+  .fv-root .fv-ar-sheet .fv-btn { min-height: 44px; }
+}
+
+/* telefoane înguste (≤ 440): fără „pasul anterior / următor” (axa se trage cu degetul); pornirea rămâne */
+@media (max-width: 440px) {
+  .fv-root .fv-pb .fv-pb-transport .fv-pb-btn:not(.fv-pb-play) { display: none; }
+}
+/* foarte înguste (≤ 370): separatorul uneltelor dispare, modurile mai strânse, ca rândul 2 să încapă */
+@media (max-width: 370px) {
+  .fv-root .fv-toolbar .fv-tool-sep { display: none; }
+  .fv-root .fv-modes button { padding: 0 9px; }
+}
+
+/* =====================================================================================
+   2. Telefon în peisaj (ecran scund): o bandă sus, uneltele pe verticală la stânga,
+   inspectorul îngust în dreapta; zonele sigure laterale (decupajul camerei) contează aici.
+   ===================================================================================== */
+@media (max-height: 480px) and (orientation: landscape) {
+  .fv-root {
+    --ob-top-h: 54px;
+    --ob-edge: 8px;
+    --ob-m-st: env(safe-area-inset-top, 0px);
+    --ob-m-l: calc(env(safe-area-inset-left, 0px) + 8px);
+    --ob-m-r: calc(env(safe-area-inset-right, 0px) + 8px);
+    --ob-m-b: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    --ob-m-under: calc(var(--ob-m-st) + 62px);
+    --ob-m-tl: var(--fv-tl-h, 64px);
+    --ob-m-side-max: calc(100% - var(--ob-m-under) - var(--ob-m-tl) - var(--ob-m-b) - 10px);
+  }
+  .fv-root .fv-brand.fv-topbar { height: calc(var(--ob-top-h) + var(--ob-m-st)); padding-top: var(--ob-m-st); padding-left: var(--ob-m-l); padding-right: var(--ob-m-r); }
+  .fv-root .fv-top-right { top: calc(var(--ob-m-st) + 5px); right: var(--ob-m-r); gap: 4px; }
+  .fv-root .fv-top-right > button, .fv-root .fv-top-right .fv-iconbtn { width: 44px; height: 44px; min-width: 44px; padding: 0; }
+  .fv-root .fv-modes { top: calc(var(--ob-m-st) + 2px); right: calc(var(--ob-m-r) + var(--fv-tr-w, 140px) + 10px); padding: 2px; }
+  .fv-root .fv-modes button { min-height: 44px; min-width: 48px; padding: 0 12px; }
+  .fv-root .fv-toolbar { top: var(--ob-m-under); left: var(--ob-m-l); width: auto; padding: 2px; gap: 0; }
+  .fv-root .fv-toolbar .fv-tool { width: 44px; height: 44px; }
+  /* redarea: un rând, fără „repornește”, separator și viteză (sunt în „Mai multe”) */
+  .fv-root .fv-timeline.fv-pb { left: var(--ob-m-l); right: var(--ob-m-r); bottom: var(--ob-m-b); transform: none; width: auto; height: 60px; gap: 10px; }
+  .fv-root .fv-pb .fv-pb-restart, .fv-root .fv-pb .fv-pb-sep, .fv-root .fv-pb .fv-pb-speed { display: none; }
+  .fv-root .fv-pb .fv-pb-btn { width: 44px; height: 44px; }
+  .fv-root .fv-pb .fv-pb-hhmm { font-size: 28px; }
+  .fv-root .fv-pb .fv-pb-ab button { height: 44px; }
+  .fv-root .fv-pb .fv-pb-track { top: -10px; bottom: -8px; }
+  .fv-root .fv-legend.fv-lg { left: var(--ob-m-l); bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 8px); }
+  .fv-root .fv-lg .fv-lg-items { display: none; }
+  .fv-root .fv-lg .fv-lg-pop { max-height: var(--ob-m-side-max); left: 52px; bottom: 0; }
+  .fv-root .fv-panel.fv-ins {
+    top: var(--ob-m-under); right: var(--ob-m-r); left: auto; bottom: auto; width: min(300px, 38vw);
+    max-height: var(--ob-m-side-max);
+  }
+  .fv-root .fv-ins .fv-ins-more { min-height: 44px; }
+  .fv-root .fv-ins .fv-ins-close { width: 44px; height: 44px; }
+  .fv-root .fv-settings, .fv-root .fv-qr {
+    top: var(--ob-m-under); right: var(--ob-m-r); left: auto; width: min(340px, calc(100% - 16px));
+    max-height: var(--ob-m-side-max); overscroll-behavior: contain;
+  }
+  .fv-root .fv-shops { left: calc(var(--ob-m-l) + 56px); top: var(--ob-m-under); max-height: var(--ob-m-side-max); }
+  .fv-root .fv-compass { right: var(--ob-m-r); bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 8px); }
+  .fv-root .fv-follow { top: var(--ob-m-under); }
+  .fv-root .fv-present-bar.fv-pr { bottom: calc(var(--ob-m-tl) + var(--ob-m-b) + 8px); }
+  .fv-root .fv-ar-status { top: var(--ob-m-under); }
+  /* acțiunile AR: coloană sus-stânga (legenda (i) rămâne jos-stânga, deasupra redării) */
+  .fv-root .fv-ar-actions { left: var(--ob-m-l); top: var(--ob-m-under); bottom: auto; }
+  .fv-root .fv-ar-actions .fv-btn { min-height: 44px; }
+  .fv-root .fv-ar-settings, .fv-root .fv-ar-diag, .fv-root .fv-ar-sheet { top: var(--ob-m-under); max-height: var(--ob-m-side-max); }
+  .fv-root .fv-ar-settings, .fv-root .fv-ar-diag { left: calc(var(--ob-m-l) + 150px); }
+  /* mesajele scurte: între coloana din stânga și inspectorul din dreapta, sub starea AR */
+  .fv-root .fv-toast, .fv-root .fv-ar-status {
+    left: calc(var(--ob-m-l) + 150px); right: calc(var(--ob-m-r) + min(300px, 38vw) + 12px); transform: none;
+    width: fit-content; max-width: calc(100% - var(--ob-m-l) - var(--ob-m-r) - 162px - min(300px, 38vw)); margin: 0 auto;
+  }
+  .fv-root .fv-toast { top: calc(var(--ob-m-under) + 56px); }
+  .fv-root .fv-ar-status { font-size: 12px; line-height: 1.25; padding: 6px 12px; }
+  /* inspectorul strâns: numele, procentul, starea + „Detalii” */
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-eyebrow,
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-meta,
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-pop,
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-meter { display: none; }
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-head { border-bottom: 0; padding-bottom: 2px; margin-bottom: 4px; }
+  .fv-root:has(.fv-panel.fv-open) .fv-compass { display: none; }
+}
+
+/* desktop scund (1280x720, 1366x768): busola nu intră sub inspectorul deschis */
+@media (min-width: 761px) and (min-height: 481px) and (max-height: 820px) {
+  .fv-root:has(.fv-panel.fv-ins.fv-open) .fv-compass { right: calc(var(--ob-inspector-w, 360px) + 2 * var(--ob-edge, 16px)); }
+}
+
+/* =====================================================================================
+   3. Tabletă și ferestre medii (761–1024 px): bara de sus fără „VISION”, filele strânse
+   ===================================================================================== */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .fv-root .fv-brand.fv-topbar { gap: var(--ob-s3, 12px); }
+  .fv-root .fv-topbar .fv-logo span, .fv-root .fv-topbar .fv-topbar-sep { display: none; }
+  .fv-root .fv-topbar .fv-badge { font-size: 9.5px; letter-spacing: 0.06em; padding: 4px 8px; }
+  .fv-root .fv-topbar .fv-tabs { gap: var(--ob-s3, 12px); }
+  .fv-root .fv-topbar .fv-tab { font-size: 14px; }
+  .fv-root .fv-modes button { padding: 0 12px; min-width: 48px; }
+  /* redarea: fără „repornește”, separator și viteză, ca axa să aibă loc și butoanele să nu iasă din bară */
+  .fv-root .fv-pb .fv-pb-restart, .fv-root .fv-pb .fv-pb-sep, .fv-root .fv-pb .fv-pb-speed { display: none; }
+  .fv-root .fv-pb { gap: var(--ob-s3, 12px); }
+}
+/* tabletă în portret: inspectorul nu mai e coloană de 360 px pe jumătate de ecran, ci foaie de jos în dreapta,
+   strânsă implicit (nume, procent, stare, persoane) și extinsă din „Detalii” */
+@media (min-width: 761px) and (max-width: 1024px) and (orientation: portrait) {
+  .fv-root .fv-panel.fv-ins {
+    top: auto; left: auto; right: var(--ob-edge, 16px); width: min(440px, calc(100% - 2 * var(--ob-edge, 16px)));
+    bottom: calc(var(--fv-tl-h, 72px) + 2 * var(--ob-edge, 16px));
+    max-height: calc(100% - var(--ob-top-h, 64px) - var(--fv-tl-h, 72px) - 4 * var(--ob-edge, 16px));
+  }
+  .fv-root .fv-ins:not(.fv-expanded) .fv-ins-body { display: none; }
+  .fv-root .fv-ins .fv-ins-more {
+    display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 12px; padding: 6px 12px;
+    border: 1px solid var(--ob-hair, rgba(255, 255, 255, 0.08)); border-radius: var(--ob-r-pill, 999px);
+    background: rgba(255, 255, 255, 0.04); font-size: 13px; font-weight: 600; color: var(--ob-text, #f5f7fa);
+  }
+  .fv-root:has(.fv-panel.fv-ins.fv-open) .fv-compass { display: none; }
+}
+
+/* =====================================================================================
+   4. AR live (camera sau planșa simulată): interfața minimă, pe orice ecran.
+   Rămân: ieșirea din AR, redarea, ora, locul selectat, recentrarea, straturile (Setări).
+   Nu se atinge matematica AR; doar ce se vede peste imagine.
+   ===================================================================================== */
+.fv-root.fv-ar-live .fv-toolbar,
+.fv-root.fv-ar-live .fv-topbar .fv-tabs,
+.fv-root.fv-ar-live .fv-topbar .fv-topbar-sep,
+.fv-root.fv-ar-live .fv-top-right .fv-qr-btn,
+.fv-root.fv-ar-live .fv-top-right > button[aria-label="Mod prezentare"],
+.fv-root.fv-ar-live .fv-shops,
+.fv-root.fv-ar-live .fv-follow { display: none; }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  /* pe telefon modurile ies din AR prin „✕ Ieși din AR”; rândul lor e luat de starea urmăririi */
+  .fv-root.fv-ar-live .fv-modes { display: none; }
+  .fv-root.fv-ar-live .fv-pb .fv-pb-more, .fv-root.fv-ar-live .fv-pb .fv-pb-fs { display: none; }
+}

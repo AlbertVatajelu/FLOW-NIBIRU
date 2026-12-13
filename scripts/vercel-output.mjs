@@ -46,11 +46,12 @@ writeFileSync(
         // Simularea pe zile: fișierele calculate la build (04 §9).
         { src: '^/api/sim$', dest: '/sim/status.json' },
         { src: '^/api/sim/run$', dest: '/sim/run.json' },
+        { src: '^/api/sim/mobility/(\\d)$', dest: '/sim/mobility-$1.json' },
         // Demo-ul live: toate celelalte cereri /api/* merg la funcție, cu adresa lor neschimbată.
         { src: '^/api/(.*)$', dest: '/api/live' },
         { handle: 'filesystem' },
         // Paginile aplicației (o singură pagină, alegerea se face în browser după cale).
-        { src: '^/(ops|user|live)$', dest: '/index.html' },
+        { src: '^/(ops|user|live|vision)$', dest: '/index.html' },
         { src: '^/p(/.*)?$', dest: '/index.html' },
       ],
     },
