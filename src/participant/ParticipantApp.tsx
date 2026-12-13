@@ -14,8 +14,6 @@ import { Link, usePage, type Page } from './route';
 // Ce arată fișa hărții: nimic, un stand (indexul lui), oferta sau „Ne întâlnim?”.
 export type Sel = number | 'offer' | 'meet' | null;
 
-type TabId = Exclude<Page, 'poveste'>;
-
 // Sigla e desenată, nu scrisă, ca să arate la fel înainte să se încarce fonturile.
 export function Logo() {
   return (
@@ -87,10 +85,11 @@ export function ParticipantApp() {
   const hasMsg = !state.emergency && !!state.message && (!!state.rec || state.noAlternative || !me.vibe);
   const msgInSheet = page === 'harta' && sel === null && !me.help && !!me.vibe;
 
-  const tabs: Tab<TabId>[] = [
+  const tabs: Tab<Page>[] = [
     { id: 'acasa', label: 'Acasă', icon: 'home' },
     { id: 'harta', label: 'Hartă', icon: 'map' },
     { id: 'oferte', label: 'Oferte', icon: 'deals', dot: !!state.deal?.canClaim },
+    { id: 'poveste', label: 'Poveste', icon: 'story' },
     { id: 'info', label: 'Info', icon: 'info' },
   ];
 
@@ -273,7 +272,7 @@ export function ParticipantApp() {
         )}
       </main>
 
-      <TabBar tabs={tabs} current={page === 'poveste' ? null : page} onPick={go} />
+      <TabBar tabs={tabs} current={page} onPick={go} />
     </div>
   );
 }
