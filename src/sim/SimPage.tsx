@@ -10,7 +10,8 @@ import { SimLegend, SimMap } from './SimMap';
 
 const nf = (v: number) => new Intl.NumberFormat('ro-RO').format(v);
 const lei = (v: number) => `${nf(v)} lei`;
-const signedPct = (v: number) => `${v > 0 ? '+' : ''}${nf(v)}%`;
+// Peste 1000% baza e aproape zero (1 vânzare pierdută la Beach, Please!) și procentul nu mai spune nimic.
+const signedPct = (v: number) => (Math.abs(v) > 1000 ? 'bază prea mică' : `${v > 0 ? '+' : ''}${nf(v)}%`);
 const plus = (v: number) => (v > 0 ? '+' : '');
 const pctOf = (a: number, b: number) => (a <= 0 ? 0 : Math.round(((b - a) / a) * 100 * 10) / 10);
 
@@ -563,7 +564,7 @@ function ExitReport({ run, d, pair }: { run: SimRun; d: DayResult; pair: number 
         Fiecare om care pleacă merge pe jos (~75 m/min) la poarta cea mai apropiată; cei cu FLOW, la poarta cu drum plus
         așteptare mai mici. Porțile scot câte ~{Math.round(c.exitLaneM * 82)} de oameni pe minut (culoar de {c.exitLaneM} m,
         debitul maxim Fruin: ipoteză). La închidere, la 03:00, ies toți cei rămași. Rezultatul depinde mult de capacitate:
-        măsurat pe 8.12, cu 8 m nu se face coadă după headliner, cu 2 m se ajunge la 55 de minute fără FLOW și 14 cu FLOW.
+        măsurat în model, cu 8 m nu se face coadă după headliner, cu 2 m se ajunge la 55 de minute fără FLOW și 14 cu FLOW.
         Încotro merg oamenii după poartă (parcare, autobuz) nu e modelat.
         {d.exit.wave &&
           ' Vânzările de după headliner cresc din ofertele FLOW obișnuite; „mai stai” pornește doar dacă și la poarta cea mai liberă s-ar aștepta peste 10 minute.'}
@@ -626,7 +627,7 @@ function OffersCard({ run, pair }: { run: SimRun; pair: number }) {
         reduceri, clientul plătește cu {Math.round(c.discount * 100)}% mai puțin; cu Jackpot plătește prețul întreg și
         primește o șansă la un premiu. Ipoteze: Jackpot crește șansa de cumpărare cu {Math.round((c.jackpotUplift - 1) * 100)}%
         (reducerea cu {Math.round((c.dealUplift - 1) * 100)}%), un premiu costă ~{c.prizeCost} lei, {nf(c.prizesPerDay)} de
-        premii pe zi. Ipoteza care decide: Jackpot atrage oamenii la stand cât o reducere. Măsurat pe 8.12: dacă atrage doar
+        premii pe zi. Ipoteza care decide: Jackpot atrage oamenii la stand cât o reducere. Măsurat în model: dacă atrage doar
         pe jumătate, iese cam ca reducerile la vânzări și mai slab la vânzările pierdute; cu 2.000 de premii pe zi, premiile
         se terminau până la 17:00 și Jackpot ieșea mai slab (vânzări −1,6%). Creșterea șansei de cumpărare contează doar la
         fashion: la mâncare și cafenele se cumpără oricum în 95% din cazuri.
@@ -879,7 +880,7 @@ function StylesCard({ d }: { d: DayResult }) {
     <div className="card">
       <h2>Stiluri de decizie</h2>
       <p className="muted">
-        Cele 10 profiluri din simularea colegului (campus-sim), puse peste cele 6 personalități: personalitatea spune ce îi
+        Cele 10 profiluri, puse peste cele 6 personalități: personalitatea spune ce îi
         place omului, stilul spune cum alege (drum, aglomerație, preț, răbdare la coadă, pas).
       </p>
       <table className="zones">
@@ -915,21 +916,21 @@ function Assumptions({ run }: { run: SimRun }) {
     <details className="card assumptions">
       <summary>Ipotezele din spatele cifrelor</summary>
       <ul>
-        <li>Toate cifrele sunt rezultatul unui model, nu date NIBIRU. Programul zilelor este cel publicat pe nibiru.net.</li>
+        <li>Toate cifrele sunt rezultatul unui model, nu date NIBIRU. Programul zilelor este cel publicat de organizatori.</li>
         <li>
           {nf(c.people)} de oameni pe zi este peste zilele declarate public pentru 2026 (42.000 în medie, 70.000 la vârf).
         </li>
         <li>
           Capacitățile zonelor sunt alese de noi, potrivite pe cererea din model astfel încât ziua fără FLOW să aibă și zone
-          aglomerate, și zone liniștite. Care zone ies aglomerate în zilele 1–3 este deci în mare parte o alegere, nu o
+          aglomerate, și zone liniștite. Care zone ies aglomerate este deci în mare parte o alegere, nu o
           descoperire.
         </li>
         <li>Prețurile, ritmul de servire și gusturile personalităților sunt tot ipoteze.</li>
         <li>
           Mecanismul FLOW a fost corectat de trei ori după ce am văzut rezultate: prima variantă muta aglomerația în zonele
           libere și scădea vânzările cu ~7%; am adăugat dozarea pe zonă, codurile limitate pe stand și excluderea
-          standurilor pline. Pe 8.12, alerta s-a schimbat din penalizare pentru toți cei cu FLOW în sugestie trimisă doar
-          câtor trebuie (O4); schimbarea a fost decisă înainte de a-i vedea rezultatele. Tot pe 8.12, alerta pornește pe
+          standurilor pline. Alerta s-a schimbat din penalizare pentru toți cei cu FLOW în sugestie trimisă doar
+          câtor trebuie; schimbarea a fost decisă înainte de a-i vedea rezultatele. Alerta pornește pe
           prognoza liniară la 15 minute (înainte: zona peste 70% și prognoza la 10 minute peste 85%), ca operatorul să afle
           mai devreme. Prognoza liniară a fost aleasă pe un prototip; 15 minute în loc de 20 au fost alese după măsurare,
           pentru mai puține alerte false, și verificate pe alte 5 rulări.
@@ -968,7 +969,7 @@ function Assumptions({ run }: { run: SimRun }) {
             : 'Starea zonelor urmează pragurile brute. Varianta „lipicioasă” (setarea hysteresis, în cod) ar da mai puține schimbări de stare, dar vânzări ceva mai mici în model.'}
         </li>
       </ul>
-      <p className="muted small">Calculul celor 9 rulări a durat {nf(run.tookMs)} ms.</p>
+      <p className="muted small">Calculul simulărilor a durat {nf(run.tookMs)} ms.</p>
     </details>
   );
 }

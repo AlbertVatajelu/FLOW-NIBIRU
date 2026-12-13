@@ -26,14 +26,23 @@ export function upstash(url: string, token: string): Redis {
 // Redis-ul în memorie, pentru lucrul local fără baza din cloud și pentru teste: GET, SET și scriptul CAS.
 export function memoryRedis(): Redis {
   let value: string | null = null;
+  let lock: { by: string; until: number } | null = null;
   return async ([cmd, ...args]) => {
+    if (lock && lock.until < Date.now()) lock = null;
     if (cmd === 'GET') return value;
-    if (cmd === 'DEL') return void (value = null);
+    if (cmd === 'DEL') return void (args[0] === LOCK ? (lock = null) : (value = null));
+    if (cmd === 'SET') {
+      if (lock) return null;
+      lock = { by: String(args[1]), until: Date.now() + Number(args[4]) };
+      return 'OK';
+    }
     if (cmd === 'EVAL') {
-      const [, , , v, next] = args;
+      const [, , , , v, next, , by] = args;
+      if (lock && lock.by !== by) return -1;
       const cur = value === null ? 0 : Number(value.slice(0, value.indexOf('\n')));
       if (cur !== Number(v)) return 0;
       value = String(next);
+      lock = null;
       return 1;
     }
     throw new Error(`memoryRedis: ${String(cmd)}`);
@@ -41,14 +50,21 @@ export function memoryRedis(): Redis {
 }
 
 export const KEY = 'flow:live';
-// Scrie doar dacă versiunea din Redis (începutul valorii, până la primul rând nou) e cea citită.
+// Un pas sau pornirea zilei ține mult față de o scriere de pe telefon: fără prioritate, telefoanele intrate deodată îl
+// făceau să piardă la nesfârșit scrierea și ceasul se oprea. Cât ține operatorul cheia asta, telefoanele așteaptă.
+export const LOCK = 'flow:live:lock';
+const LOCK_MS = 30_000;
+// Scrie doar dacă versiunea din Redis (începutul valorii, până la primul rând nou) e cea citită și nu ține altcineva
+// LOCK (atunci −1); scrierea celui care îl ține îl și eliberează.
 export const CAS =
+  "local by = redis.call('GET', KEYS[2]) if by and by ~= ARGV[4] then return -1 end " +
   "local cur = redis.call('GET', KEYS[1]) local v = 0 " +
   "if cur then v = tonumber(string.match(cur, '^(%d+)')) end " +
-  "if v ~= tonumber(ARGV[1]) then return 0 end redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3])) return 1";
+  "if v ~= tonumber(ARGV[1]) then return 0 end redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3])) " +
+  "if by then redis.call('DEL', KEYS[2]) end return 1";
 // Reset-ul păstrează participanții (03 R16); o stare neschimbată 12 ore expiră.
 export const TTL_S = 12 * 3600;
-const ATTEMPTS = 20;
+const ATTEMPTS = 60;
 
 export interface Doc {
   v: number; // versiunea, crește la fiecare scriere
@@ -88,49 +104,83 @@ const fits = (c: Cached | null, d: Doc) =>
   c.step === d.state.step &&
   c.engine.applied <= d.state.actions.length;
 
-const pause = () => new Promise((r) => setTimeout(r, 5 + Math.random() * 20));
+// Tot mai lungă la fiecare încercare pierdută, ca scrierile simultane să se răsfire.
+const pause = (i = 0) => new Promise((r) => setTimeout(r, 5 + Math.random() * 20 * (i + 1)));
 
 export function cloudStore(redis: Redis, now: () => number = Date.now): LiveStore {
   let cache: Cached | null = null;
 
-  const transact = async <T>(fn: (d: Doc, engine: () => Engine) => T, clock: boolean) => {
-    for (let i = 0; i < ATTEMPTS; i++) {
-      const raw = (await redis(['GET', KEY])) as string | null;
-      const d = decode(raw, now());
-      const before = raw === null ? null : content(d);
-      let eng: Engine | null = null;
-      const engine = () => (eng ??= fits(cache, d) ? cache!.engine : replay(d.state));
-      let ai: ReturnType<typeof aiRequest> | null = null;
-      if (d.state.phase !== 'running') d.last = now();
-      else if (clock && now() - d.last >= STEP_MS) {
-        d.last = now();
-        const fresh = tick(d.state, engine());
-        if (fresh.length) {
-          ai = aiRequest(d.state, fresh[0]);
-          d.state.ai = 'pending';
-        }
-      }
-      const out = fn(d, engine);
-      const keep = () => {
-        if (eng) cache = { epoch: d.epoch, scenario: d.state.scenario, handover: d.state.handover, step: d.state.step, engine: eng };
-      };
-      if (before !== null && content(d) === before) {
-        keep();
-        return { out, ai: null, epoch: d.epoch };
-      }
-      if ((await redis(['EVAL', CAS, 1, KEY, d.v, encode({ ...d, v: d.v + 1 }), TTL_S])) === 1) {
-        keep();
-        return { out, ai, epoch: d.epoch };
-      }
-      // Motorul poate fi trecut de starea scrisă de altcineva: se reface la cererea următoare.
-      if (eng) cache = null;
-      await pause();
+  const transact = async <T>(fn: (d: Doc, engine: () => Engine) => T, clock: boolean, heavy = false) => {
+    let token = '';
+    const lockIt = async () => {
+      const t = `${now()}-${Math.random()}`;
+      if ((await redis(['SET', LOCK, t, 'NX', 'PX', LOCK_MS])) === null) return false;
+      token = t;
+      return true;
+    };
+    try {
+      return await attempts();
+    } finally {
+      // rămas doar dacă nu s-a scris nimic (scrierea îl eliberează singură)
+      if (token) await redis(['DEL', LOCK]).catch(() => null);
     }
-    throw new Error('prea multe scrieri simultane');
+
+    async function attempts() {
+      const giveUp = Date.now() + LOCK_MS * 1.5;
+      for (let i = 0; i < ATTEMPTS && Date.now() < giveUp; i++) {
+        if (((heavy && i === 0) || (clock && i > 0)) && !token && !(await lockIt())) {
+          i--;
+          await pause(4);
+          continue;
+        }
+        const raw = (await redis(['GET', KEY])) as string | null;
+        const d = decode(raw, now());
+        const before = raw === null ? null : content(d);
+        // Pasul cuvenit: întâi prioritatea, apoi starea recitită (între timp putea scrie un telefon).
+        if (clock && !token && d.state.phase === 'running' && now() - d.last >= STEP_MS) {
+          if (!(await lockIt())) await pause(4);
+          i--;
+          continue;
+        }
+        let eng: Engine | null = null;
+        const engine = () => (eng ??= fits(cache, d) ? cache!.engine : replay(d.state));
+        let ai: ReturnType<typeof aiRequest> | null = null;
+        if (d.state.phase !== 'running') d.last = now();
+        else if (clock && now() - d.last >= STEP_MS) {
+          d.last = now();
+          const fresh = tick(d.state, engine());
+          if (fresh.length) {
+            ai = aiRequest(d.state, fresh[0]);
+            d.state.ai = 'pending';
+          }
+        }
+        const out = fn(d, engine);
+        const keep = () => {
+          if (eng) cache = { epoch: d.epoch, scenario: d.state.scenario, handover: d.state.handover, step: d.state.step, engine: eng };
+        };
+        if (before !== null && content(d) === before) {
+          keep();
+          return { out, ai: null, epoch: d.epoch };
+        }
+        const wrote = await redis(['EVAL', CAS, 2, KEY, LOCK, d.v, encode({ ...d, v: d.v + 1 }), TTL_S, token]);
+        if (wrote === 1) {
+          token = '';
+          keep();
+          return { out, ai, epoch: d.epoch };
+        }
+        // Motorul poate fi trecut de starea scrisă de altcineva: se reface la cererea următoare.
+        if (eng) cache = null;
+        if (wrote === -1) {
+          i--; // un pas în curs: așteaptă, nu e o încercare pierdută
+          await pause(4);
+        } else await pause(i);
+      }
+      throw new Error('prea multe scrieri simultane');
+    }
   };
 
-  const run = async <T>(fn: (d: Doc, engine: () => Engine) => T, clock = false): Promise<T> => {
-    const r = await transact(fn, clock);
+  const run = async <T>(fn: (d: Doc, engine: () => Engine) => T, clock = false, heavy = false): Promise<T> => {
+    const r = await transact(fn, clock, heavy);
     // Alerta nouă: apelul AI se face aici, înainte de răspuns (pe Vercel, după răspuns funcția se poate opri).
     if (r.ai) {
       const { zone, input } = r.ai;
@@ -152,7 +202,7 @@ export function cloudStore(redis: Redis, now: () => number = Date.now): LiveStor
   };
 
   return {
-    run: (fn, clock) => run((d, engine) => fn(d.state, engine), clock),
+    run: (fn, clock, heavy) => run((d, engine) => fn(d.state, engine), clock, heavy),
     reset: () =>
       run((d) => {
         d.state = createState(d.state.participants);

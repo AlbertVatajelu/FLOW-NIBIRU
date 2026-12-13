@@ -16,10 +16,6 @@ export function Story({ go }: { go: (p: Page) => void }) {
           Cum am ajuns <span className="wide">aici.</span>
         </h1>
         <p className="story-lead">{STORY_HEAD.lead}</p>
-        <p className="ph">
-          <strong>{STORY_HEAD.wipTitle}</strong>
-          {STORY_HEAD.wip}
-        </p>
       </header>
 
       <div className="spine" ref={spine}>
@@ -29,19 +25,7 @@ export function Story({ go }: { go: (p: Page) => void }) {
             <p className="eyebrow chapter-n">Capitolul {i + 1}</p>
             <h2 className="display h-chapter">{c.title}</h2>
 
-            {c.journal && (
-              <>
-                <ol className="journal">
-                  {c.journal.map((j) => (
-                    <li key={j.text}>
-                      <time>{j.date}</time>
-                      <span>{j.text}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="muted small">Din jurnalul proiectului.</p>
-              </>
-            )}
+            {c.text && <p>{c.text}</p>}
 
             {c.model && (
               <>
@@ -91,20 +75,6 @@ export function Story({ go }: { go: (p: Page) => void }) {
                   <li key={f}>{f}</li>
                 ))}
               </ul>
-            )}
-
-            {c.todo && (
-              <p className="ph">
-                <strong>De scris de echipă</strong>
-                {c.todo}
-              </p>
-            )}
-
-            {c.photo && (
-              <p className="ph ph-photo">
-                <strong>Fotografie de adăugat</strong>
-                {c.photo}
-              </p>
             )}
           </section>
         ))}

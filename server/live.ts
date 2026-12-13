@@ -26,8 +26,9 @@ import {
 
 export interface LiveStore {
   // Aplică fn pe starea curentă și o păstrează. engine() dă motorul zilei la pasul stării (din memorie sau refăcut
-  // din jurnal). Cu tick (doar cererile operatorului), ceasul face mai întâi pasul cuvenit.
-  run<T>(fn: (s: State, engine: () => Engine) => T, tick?: boolean): Promise<T>;
+  // din jurnal). Cu tick (doar cererile operatorului), ceasul face mai întâi pasul cuvenit. Cu heavy (pornirea zilei),
+  // telefoanele așteaptă până se scrie.
+  run<T>(fn: (s: State, engine: () => Engine) => T, tick?: boolean, heavy?: boolean): Promise<T>;
   // Stare nouă; un apel AI început înainte nu mai scrie în ea (03 R16).
   reset(): Promise<void>;
 }
@@ -117,7 +118,8 @@ export function liveRoutes(store: LiveStore, publicP: (req: express.Request) => 
 
   r.post('/api/ops/:action', async (req, res) => {
     const body = req.body ?? {};
-    const act = (fn: (s: State, engine: () => Engine) => Outcome) => store.run(fn, true).then((out) => reply(res, out));
+    const act = (fn: (s: State, engine: () => Engine) => Outcome) =>
+      store.run(fn, true, req.params.action === 'start').then((out) => reply(res, out));
     switch (req.params.action) {
       case 'start':
         return act((s, engine) => start(s, Number(body.scenario ?? 0), Number(body.from ?? 60), engine));

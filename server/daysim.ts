@@ -341,7 +341,7 @@ export const FORECAST_RULES: { id: string; label: string; warn: Warn }[] = [
   },
   {
     id: 'liniar20',
-    label: 'Liniar la 20 min (prima variantă P0-3)',
+    label: 'Liniar la 20 min (prima variantă)',
     warn: (now, _p1, p2, thr) => Math.max(now, linear(now, p2, 4)) >= thr,
   },
   {
@@ -1585,7 +1585,8 @@ export function createDay(scenario: Scenario, mode: DayMode, cfg: SimConfig = DE
       people: count[a],
       seen: onSensors ? known[a] : count[a],
       cap: cap[a],
-      status: status[a],
+      // din aceeași cifră ca „seen”: status[a] e de la începutul pasului și ar contrazice procentul afișat
+      status: nextStatus(status[a], ((onSensors ? known[a] : count[a]) / cap[a]) * 100, cfg.hysteresis),
       fc15: Math.round(fcPct[a]),
       peak: peak[a],
     })),
@@ -1656,7 +1657,8 @@ export function compareDays(base: DayResult, flow: DayResult, noDeals: DayResult
       label,
       without: nf(a) + unit,
       with: nf(b) + unit,
-      delta: `${signed(round1(diff))}${unit} (${signed(round1(pctOf(a, b)))}%)`,
+      // peste 1000%, baza e aproape zero și procentul nu mai spune nimic
+      delta: `${signed(round1(diff))}${unit}${Math.abs(pctOf(a, b)) > 1000 ? '' : ` (${signed(round1(pctOf(a, b)))}%)`}`,
       good: lowerIsBetter ? diff < 0 : diff > 0,
     });
   };
