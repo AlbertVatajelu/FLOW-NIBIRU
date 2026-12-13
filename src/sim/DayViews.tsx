@@ -1,6 +1,6 @@
 // Operatorul (`/ops`) și Utilizatorul (`/user`) din HUD, pe ziua și ora din ceasul comun (10a Partea B și C).
 // Operatorul și telefonul arată ce vede FLOW (estimarea din senzori, dacă ziua o are); alertele sunt deja aprobate în model.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DayResult, SimConfig, SimRun } from '../../server/daysim';
 import { ALERT_HORIZON, linear, nextHourBand } from '../../shared/forecast';
 import { nearestHelp, walk, type Pt } from '../../shared/paths';
@@ -144,9 +144,14 @@ interface OpsProps {
   setSos: (s: Sos | null) => void;
   jackpotStop: JackpotStop | null;
   setJackpotStop: (j: JackpotStop | null) => void;
+  dock: ReactNode; // bara de timp, comună cu „Comparație”
+  liveHref: string | null; // demo-ul live, cu cheia de operator
 }
 
-export function DayOps({ run, day, step, sos, setSos, jackpotStop, setJackpotStop }: OpsProps) {
+type OpsTab = 'map' | 'zones' | 'next' | 'exit' | 'deals';
+
+// Reluarea serii, pe „scenă”: harta e fundalul, zonele stau în stânga, alertele în dreapta, restul în taburi.
+export function DayOps({ run, day, step, sos, setSos, jackpotStop, setJackpotStop, dock, liveHref }: OpsProps) {
   const d = run.days[day];
   const cfg = run.config;
   const pair = DAYS[day].scenario;
@@ -157,26 +162,23 @@ export function DayOps({ run, day, step, sos, setSos, jackpotStop, setJackpotSto
   const band = useMemo(() => bandOf(d, sc.events, cfg.mix, 85), [d, sc, cfg.mix]);
   const phases = useMemo(() => phasesOf(d), [d]);
   const deals = d.dealsAt[step].filter((id) => status[VENUES[id].area] === 'liber');
+  const [tab, setTab] = useState<OpsTab>('map');
+  // Prognoza, ieșirea și ofertele există doar în seara cu FLOW.
+  const tabs: [OpsTab, string][] = [
+    ['map', 'Hartă'],
+    ['zones', 'Zone, în detaliu'],
+    ...(withFlow
+      ? ([
+          ['next', 'Prognoză'],
+          ['exit', 'Ieșire'],
+          ['deals', d.jackpot ? 'Jackpot' : 'Oferte'],
+        ] as [OpsTab, string][])
+      : []),
+  ];
+  const open = tabs.some(([id]) => id === tab) ? tab : 'map';
 
   return (
-    <main className="o-app">
-      <header className="o-header">
-        <div>
-          <h1 className="wordmark">Operator · ziua {day + 1}</h1>
-          <p className="muted small">
-            {sc.title} · {sc.date} · ora {clockOf(step)} · {withFlow ? 'cu FLOW' : 'fără FLOW'}
-          </p>
-        </div>
-        <SimBadge text="DATE SIMULATE" />
-      </header>
-
-      {!withFlow && (
-        <p className="banner banner-warn">
-          În ziua aceasta FLOW este oprit: operatorul nu primește alerte și nu poate trimite recomandări sau oferte. Mai
-          jos este ce se întâmplă în stațiune fără el. Alege ziua {dayOf(pair, true) + 1} ca să vezi aceeași zi cu FLOW.
-        </p>
-      )}
-
+    <main className="fx-ops">
       {sos && (
         <section className="banner banner-emergency" role="alert">
           <h2>Cerere de ajutor · simulată</h2>
@@ -196,62 +198,100 @@ export function DayOps({ run, day, step, sos, setSos, jackpotStop, setJackpotSto
         </section>
       )}
 
-      <div className="o-grid o-grid-day">
-        <section className="o-col">
-          <div className="card">
-            <MapSwitch source={{ run, day, step, estimate: true, alerts: true }}>
-              <SimMap counts={seen} statuses={status} venues={d.venues} plain sos={sos ? sos.area : null} />
-            </MapSwitch>
-            <SimLegend plain />
-          </div>
-          <div className="card">
-            <h2>Până la ora {clockOf(step)}</h2>
-            <dl className="stats">
-              <Stat label="Oameni în stațiune" value={nf(sum(d.areaSeries[step]))} />
-              <Stat label="Vânzări încasate" value={lei(d.revenueSeries[step])} />
-              <Stat label="Vânzări pierdute la coadă" value={nf(d.lostSeries[step])} />
-            </dl>
-          </div>
-          {d.est && <SourcesCard cfg={cfg} />}
-        </section>
+      <div className="fx-stage">
+        <div className="fx-stage-map">
+          <MapSwitch source={{ run, day, step, estimate: true, alerts: true }} phone>
+            <SimMap counts={seen} statuses={status} venues={d.venues} plain sos={sos ? sos.area : null} stage />
+          </MapSwitch>
+        </div>
 
-        <section className="o-col">
-          {withFlow && <NextHour run={run} pair={pair} events={sc.events} band={band[step]} seen={seen} step={step} />}
-          {withFlow && <ExitCard d={d} cfg={cfg} events={sc.events} wave={sc.exitWave?.event} seen={seen} step={step} phases={phases} />}
-          {withFlow && <AlertsCard d={d} cfg={cfg} step={step} status={status} />}
-          {withFlow &&
-            (d.jackpot ? (
-              <JackpotCard
-                d={d}
-                cfg={cfg}
-                day={day}
-                step={step}
-                stands={deals.length}
-                stop={jackpotStop}
-                setStop={setJackpotStop}
-              />
-            ) : (
-              <div className="card">
-                <header className="card-head">
-                  <h2>FLOW Deals</h2>
-                  <span className="tag">{deals.length ? `${deals.length} standuri cu ofertă` : 'Nicio ofertă activă'}</span>
-                </header>
-                <p className="muted small">
-                  O ofertă pornește doar la un stand dintr-o zonă liberă care are loc de clienți, cu număr limitat de
-                  coduri. Reducere: {Math.round(cfg.discount * 100)}%.
-                </p>
-                <ul className="recs">
-                  {deals.slice(0, 8).map((id) => (
-                    <li key={id}>
-                      <strong>{VENUES[id].name}</strong> · {AREAS[VENUES[id].area].name}
-                    </li>
-                  ))}
-                  {deals.length > 8 && <li className="muted">și încă {deals.length - 8}</li>}
-                </ul>
-              </div>
+        <header className="fx-subbar fx-glass">
+          <div className="fx-seg" role="group" aria-label="Seara înregistrată sau demo-ul live">
+            <button type="button" aria-pressed="true">
+              Reluare
+            </button>
+            {liveHref && <a href={liveHref}>Live</a>}
+          </div>
+          <p className="fx-sub-t">
+            <strong>{sc.title}</strong> · {sc.date} · {withFlow ? 'cu FLOW' : 'fără FLOW'}
+          </p>
+          <dl className="fx-stats">
+            <Stat label="Oameni în stațiune" value={nf(sum(d.areaSeries[step]))} />
+            <Stat label="Vânzări încasate" value={lei(d.revenueSeries[step])} />
+            <Stat label="Vânzări pierdute la coadă" value={nf(d.lostSeries[step])} />
+          </dl>
+        </header>
+
+        <aside className="fx-rail fx-rail-l fx-glass" aria-label="Zone">
+          <ZonesCard d={d} cfg={cfg} step={step} status={status} compact />
+          <SimLegend plain />
+        </aside>
+
+        <aside className="fx-rail fx-rail-r fx-glass" aria-label="Alerte">
+          {withFlow ? (
+            <AlertsCard d={d} cfg={cfg} step={step} status={status} />
+          ) : (
+            <div className="card">
+              <h2>FLOW e oprit în seara asta</h2>
+              <p>
+                Operatorul nu primește alerte și nu poate trimite recomandări sau oferte. Pe hartă e ce se întâmplă în
+                stațiune fără el.
+              </p>
+              <p className="muted small">Alege „Cu FLOW” în bara de sus ca să vezi aceeași seară cu alerte.</p>
+            </div>
+          )}
+        </aside>
+
+        <div className="fx-dock">
+          {open !== 'map' && (
+            <section className="fx-drawer fx-glass">
+              {open === 'zones' && <ZonesCard d={d} cfg={cfg} step={step} status={status} />}
+              {open === 'next' && <NextHour run={run} pair={pair} events={sc.events} band={band[step]} seen={seen} step={step} />}
+              {open === 'exit' && (
+                <ExitCard d={d} cfg={cfg} events={sc.events} wave={sc.exitWave?.event} seen={seen} step={step} phases={phases} />
+              )}
+              {open === 'deals' &&
+                (d.jackpot ? (
+                  <JackpotCard
+                    d={d}
+                    cfg={cfg}
+                    day={day}
+                    step={step}
+                    stands={deals.length}
+                    stop={jackpotStop}
+                    setStop={setJackpotStop}
+                  />
+                ) : (
+                  <div className="card">
+                    <header className="card-head">
+                      <h2>FLOW Deals</h2>
+                      <span className="tag">{deals.length ? `${deals.length} standuri cu ofertă` : 'Nicio ofertă activă'}</span>
+                    </header>
+                    <p className="muted small">
+                      O ofertă pornește doar la un stand dintr-o zonă liberă care are loc de clienți, cu număr limitat de
+                      coduri. Reducere: {Math.round(cfg.discount * 100)}%.
+                    </p>
+                    <ul className="recs">
+                      {deals.slice(0, 8).map((id) => (
+                        <li key={id}>
+                          <strong>{VENUES[id].name}</strong> · {AREAS[VENUES[id].area].name}
+                        </li>
+                      ))}
+                      {deals.length > 8 && <li className="muted">și încă {deals.length - 8}</li>}
+                    </ul>
+                  </div>
+                ))}
+            </section>
+          )}
+          <div className="fx-seg fx-tabs fx-glass" role="group" aria-label="Ce se vede peste hartă">
+            {tabs.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={open === id} onClick={() => setTab(id)}>
+                {label}
+              </button>
             ))}
-          <ZonesCard d={d} cfg={cfg} step={step} status={status} />
-        </section>
+          </div>
+          {dock}
+        </div>
       </div>
     </main>
   );
@@ -515,8 +555,7 @@ function AlertsCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; st
       <p className="muted small">
         Starea zonelor o văd toți cei cu FLOW; sugestia de a pleca ajunge doar la câți trebuie, socotind că o urmează{' '}
         {Math.round(cfg.followRate * 100)}% (ipoteză). În simularea pe zile, operatorul aprobă fiecare alertă după{' '}
-        {cfg.operatorDelayMin} minute. Aprobarea manuală se vede în demo-ul live, la adresa lui („Demo live” din bara de
-        sus).
+        {cfg.operatorDelayMin} minute. Aprobarea manuală se vede în demo-ul live („Live”, lângă „Reluare”).
       </p>
     </div>
   );
@@ -573,7 +612,7 @@ function JackpotCard({
   );
 }
 
-function SourcesCard({ cfg }: { cfg: SimConfig }) {
+export function SourcesCard({ cfg }: { cfg: SimConfig }) {
   const k = cfg.sensorNoise;
   const q = Math.min(SENSORS.aplicatie.sample, cfg.adoption);
   const pctOf = (v: number) => `${Math.round(v * 100)}%`;
@@ -660,7 +699,19 @@ function SourcesCard({ cfg }: { cfg: SimConfig }) {
   );
 }
 
-function ZonesCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; step: number; status: Status[] }) {
+function ZonesCard({
+  d,
+  cfg,
+  step,
+  status,
+  compact,
+}: {
+  d: DayResult;
+  cfg: SimConfig;
+  step: number;
+  status: Status[];
+  compact?: boolean; // șina de pe scenă: patru coloane, restul rămân în „Zone, în detaliu”
+}) {
   const seen = seenAt(d, step);
   const rows = AREAS.map((a, i) => {
     const now = densityAt(d, step, i);
@@ -685,6 +736,38 @@ function ZonesCard({ d, cfg, step, status }: { d: DayResult; cfg: SimConfig; ste
       perM2: `${nf(Math.round(perM2 * 10) / 10)} · ${fruinOf(perM2)}`,
     };
   }).sort((x, y) => y.now - x.now);
+  if (compact) {
+    return (
+      <div className="card">
+        <header className="card-head">
+          <h2>Zone</h2>
+          {d.flow && <span className="tag">{d.est ? 'estimare din senzori' : 'adevărul modelului'}</span>}
+        </header>
+        <table className="zones zones-compact">
+          <thead>
+            <tr>
+              <th>Zonă</th>
+              <th className="num">Oameni</th>
+              <th className="num">Acum</th>
+              <th className="num">În 15 min</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.a.id}>
+                <td>
+                  <StatusChip status={status[r.i]} bare /> {r.a.name}
+                </td>
+                <td className="num">{d.est ? `~${approx(r.people)}` : nf(r.people)}</td>
+                <td className="num">{r.now}%</td>
+                <td className={`num${r.in15 >= 85 ? ' num-over' : ''}`}>{r.in15}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   return (
     <div className="card">
       <header className="card-head">

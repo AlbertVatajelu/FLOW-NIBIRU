@@ -1,9 +1,11 @@
-// Secțiunea Simulare (`/`): zilele, Configurarea și rapoartele zilei alese (10a A3–A4).
+// Secțiunile „Comparație” (`/`) și „Metodă” (`/metoda`): harta serii, aceeași seară fără FLOW și cu FLOW, raportul ei;
+// separat, ipotezele și măsurătorile (10a A3–A4).
+import type { ReactNode } from 'react';
 import type { DayResult, SimConfig, SimRun, Spread } from '../../server/daysim';
-import { AREAS, COMMERCE, DAYS, SCENARIOS, PERSONAS, VENUES, dayOf } from '../../shared/world';
+import { AREAS, COMMERCE, DAYS, PERSONAS, VENUES, clockOf, dayOf } from '../../shared/world';
 import { MapSwitch } from '../components/MapSwitch';
-import { SimBadge } from '../components/Status';
-import { alertsInHour, statusesAt, truthAt } from './DayViews';
+import { StatusChip } from '../components/Status';
+import { SourcesCard, alertsInHour, statusesAt, truthAt } from './DayViews';
 import { BalkChannelsCard, ModesCard, ValidatedCard } from './LabCards';
 import { alertExcess } from './labAlerts';
 import { SimLegend, SimMap } from './SimMap';
@@ -43,111 +45,183 @@ interface Props {
   setDay: (d: number) => void;
   step: number;
   notice: string | null;
+  dock: ReactNode; // bara de timp, comună cu Operatorul
 }
 
-export function SimPage({ status, run, day, setDay, step, notice }: Props) {
+// Aceeași măsură, fără FLOW și cu FLOW, cu bare la aceeași scară.
+function CmpRow({ label, a, b, unit = '', note }: { label: string; a: number; b: number; unit?: string; note?: string }) {
+  const max = Math.max(a, b, 1);
   return (
-    <main className="sim">
-      <aside className="sim-side">
-        <section className="card">
-          <header className="card-head">
-            <h2>Zilele simulate</h2>
-            {status?.busy && <span className="tag">Se calculează…</span>}
-          </header>
-          <p className="muted small">
-            Două zile pline, fiecare rulată de două ori pe același public: fără FLOW și cu FLOW. Ziua cu FLOW e aceeași
-            simulare pe care o pornește operatorul în demo-ul live.
-          </p>
-          <ol className="days">
-            {DAYS.map((x, i) => {
-              const sc = SCENARIOS[x.scenario];
-              const d = run?.days[i];
-              return (
-                <li key={i}>
-                  <button className={i === day ? 'day active' : 'day'} aria-pressed={i === day} onClick={() => setDay(i)}>
-                    <span className="eyebrow">
-                      Ziua {i + 1} · {flowText(x.flow)}
-                    </span>
-                    <strong>{sc.title}</strong>
-                    <span className="muted small">{sc.date}</span>
-                    {d && (
-                      <span className="small">
-                        {nf(foarteOf(d))} min foarte aglomerat · {lei(d.kpi.revenue)}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-        {status && <ConfigCard c={run ? run.config : status.defaults} />}
+    <div className="fx-cmp-row">
+      <div className="fx-cmp-h">
+        <span>{label}</span>
+        {note && <em>{note}</em>}
+      </div>
+      {(
+        [
+          ['Fără FLOW', a, 'a'],
+          ['Cu FLOW', b, 'b'],
+        ] as const
+      ).map(([k, v, cls]) => (
+        <div key={k} className="fx-cmp-r">
+          <span className="muted">{k}</span>
+          <span className="fx-bar">
+            <i className={`fx-bar-${cls}`} style={{ width: `${(100 * v) / max}%` }} />
+          </span>
+          <span className="fx-cmp-v">
+            {nf(v)}
+            {unit}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SimPage({ status, run, day, step, notice, dock }: Props) {
+  if (!run) {
+    return (
+      <main className="o-gate">
+        <h2>Se calculează serile simulate…</h2>
+        <p className="muted">Prima rulare durează câteva secunde: 100.000 de oameni simulați în fiecare seară.</p>
+        {status?.busy && <span className="tag">Se calculează…</span>}
         {notice && (
           <p className="banner banner-warn" role="status">
             {notice}
           </p>
         )}
-      </aside>
-      <section className="sim-main">
-        {!run ? (
-          <div className="card">
-            <h2>Se calculează cele {DAYS.length} zile…</h2>
-            <p className="muted">Prima rulare durează câteva secunde: 100.000 de oameni simulați în fiecare zi.</p>
-          </div>
-        ) : (
-          <DayView run={run} day={day} step={step} />
-        )}
+      </main>
+    );
+  }
+  const d = run.days[day];
+  const pair = DAYS[day].scenario;
+  const [A, B] = [run.days[dayOf(pair, false)], run.days[dayOf(pair, true)]];
+  const status_ = statusesAt(d, step, run.config.hysteresis, truthAt);
+  const dens = (x: DayResult, i: number) => Math.round((100 * truthAt(x, step)[i]) / AREAS[i].cap);
+  const fullest = AREAS.map((a, i) => ({ a, i, without: dens(A, i), with: dens(B, i) }))
+    .sort((x, y) => y.without - x.without)
+    .slice(0, 6);
+  return (
+    <main className="fx-cmp">
+      <div className="fx-stage">
+        <div className="fx-stage-map">
+          <MapSwitch source={{ run, day, step }} phone>
+            <SimMap counts={truthAt(d, step)} statuses={status_} venues={d.venues} stage />
+          </MapSwitch>
+        </div>
+        <section className="fx-rail fx-rail-l fx-glass">
+          <h1 className="fx-title">Aceeași seară, de două ori</h1>
+          <p className="fx-lead">
+            {d.scenario.date}. {d.scenario.about}
+          </p>
+          <p className="fx-lead">
+            {nf(d.people)} de oameni simulați trec prin stațiune. O dată nu îi îndrumă nimeni. A doua oară FLOW anunță
+            operatorul din timp, iar el trimite oamenii spre zone libere.
+          </p>
+          <CmpRow label="Minute cu zone foarte aglomerate" a={foarteOf(A)} b={foarteOf(B)} unit=" min" />
+          <CmpRow label="Vânzări pierdute la coadă" a={A.kpi.lostSales} b={B.kpi.lostSales} />
+          <CmpRow
+            label="Vânzări încasate"
+            a={A.kpi.revenue}
+            b={B.kpi.revenue}
+            unit=" lei"
+            note={`${signedPct(pctOf(A.kpi.revenue, B.kpi.revenue))} cu FLOW`}
+          />
+          <a className="fx-more" href="#raport">
+            Raportul serii, mai jos
+          </a>
+          <SimLegend />
+          {notice && (
+            <p className="banner banner-warn" role="status">
+              {notice}
+            </p>
+          )}
+        </section>
+        <section className="fx-rail fx-rail-r fx-glass">
+          <h2>Cele mai pline zone, la {clockOf(step)}</h2>
+          <table className="zones zones-compact">
+            <thead>
+              <tr>
+                <th>Zonă</th>
+                <th className="num">Fără FLOW</th>
+                <th className="num">Cu FLOW</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fullest.map((z) => (
+                <tr key={z.a.id}>
+                  <td>
+                    <StatusChip status={status_[z.i]} bare /> {z.a.name}
+                  </td>
+                  <td className={d.flow ? 'num muted' : 'num'}>{z.without}%</td>
+                  <td className={d.flow ? 'num' : 'num muted'}>{z.with}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">Harta și forma din dreptul zonei arată seara {flowText(d.flow)}.</p>
+        </section>
+        <div className="fx-dock">{dock}</div>
+      </div>
+      <section className="fx-below" id="raport">
+        <h2 className="fx-below-h">Raportul serii {flowText(d.flow)}</h2>
+        <CompareCard run={run} d={B} pair={pair} />
+        <Report d={d} />
+        {d.realism && <RealismCard d={d} />}
+        {d.byStyle && <StylesCard d={d} />}
       </section>
     </main>
   );
 }
 
-function DayView({ run, day, step }: { run: SimRun; day: number; step: number }) {
-  const d = run.days[day];
+// „Metodă”: ipotezele și măsurătorile, mutate întregi din fostul tab „Simulare” și de la Operator.
+export function MethodPage({ run, day }: { run: SimRun; day: number }) {
   const pair = DAYS[day].scenario;
-  return (
-    <>
-      <header className="card sim-head">
-        <div>
-          <span className="eyebrow">
-            Ziua {day + 1} · {d.scenario.date} · {nf(d.people)} oameni
-          </span>
-          <h2>
-            {d.scenario.title} · {flowText(d.flow)}
-          </h2>
-          <p className="muted">{d.scenario.about}</p>
-        </div>
-        <SimBadge text="REZULTATE SIMULATE" />
-      </header>
-      <div className="card">
-        <MapSwitch source={{ run, day, step }}>
-          <SimMap
-            counts={truthAt(d, step)}
-            statuses={statusesAt(d, step, run.config.hysteresis, truthAt)}
-            venues={d.venues}
-          />
-        </MapSwitch>
-        <SimLegend />
-      </div>
-      {d.flow && <CompareCard run={run} d={d} pair={pair} />}
-      {/* Laboratorul are date doar pentru ziua NIBIRU. */}
-      {d.flow && d.scenario.id === 'festival' && (
+  const B = run.days[dayOf(pair, true)];
+  const parts: [string, string, ReactNode][] = [
+    ['ipoteze', 'Ipotezele simulării', <ConfigCard c={run.config} />],
+    ['surse', 'De unde știe FLOW câți oameni sunt', B.est ? <SourcesCard cfg={run.config} /> : null],
+    ['precizie', 'Precizia estimării', B.est && run.precision ? <PrecisionCard run={run} pair={pair} /> : null],
+    ['anuntati', 'Câți oameni am anunțat', B.dosing && run.dosing ? <DosingCard run={run} d={B} pair={pair} /> : null],
+    ['avans', 'Cu cât timp înainte vine alerta', run.forecast ? <LeadCard run={run} pair={pair} /> : null],
+    ['iesire', 'Ieșirea pe porți', run.exit ? <ExitReport run={run} d={B} pair={pair} /> : null],
+    ['oferte', 'Reduceri sau Jackpot', run.offers ? <OffersCard run={run} pair={pair} /> : null],
+    [
+      'laborator',
+      'Laborator',
+      // Laboratorul are date doar pentru seara NIBIRU.
+      B.scenario.id === 'festival' ? (
         <>
           <BalkChannelsCard />
-          <ModesCard scenario={d.scenario.id} />
+          <ModesCard scenario={B.scenario.id} />
           <ValidatedCard />
         </>
-      )}
-      {d.est && run.precision && <PrecisionCard run={run} pair={pair} />}
-      {d.dosing && run.dosing && <DosingCard run={run} d={d} pair={pair} />}
-      {run.forecast && <LeadCard run={run} pair={pair} />}
-      {run.exit && <ExitReport run={run} d={d} pair={pair} />}
-      {run.offers && <OffersCard run={run} pair={pair} />}
-      <Report d={d} />
-      {d.realism && <RealismCard d={d} />}
-      {d.byStyle && <StylesCard d={d} />}
-      <Assumptions run={run} />
-    </>
+      ) : null,
+    ],
+    ['model', 'Ipotezele modelului', <Assumptions run={run} />],
+  ];
+  const shown = parts.filter((p) => p[2]);
+  return (
+    <main className="fx-read">
+      <nav className="fx-toc" aria-label="Pe această pagină">
+        <h1 className="fx-title">Metodă</h1>
+        <p className="muted small">
+          Cum am măsurat și pe ce ipoteze. Cifrele sunt pentru seara aleasă sus: {B.scenario.title}.
+        </p>
+        {shown.map(([id, label]) => (
+          <a key={id} href={`#${id}`}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <div className="fx-read-main">
+        {shown.map(([id, , body]) => (
+          <section key={id} id={id} className="fx-read-part">
+            {body}
+          </section>
+        ))}
+      </div>
+    </main>
   );
 }
 
@@ -999,7 +1073,7 @@ function ConfigCard({ c }: { c: SimConfig }) {
   ];
   return (
     <section className="card">
-      <h2>Configurare</h2>
+      <h2>Ipotezele simulării</h2>
       <table className="zones">
         <tbody>
           {rows.map(([k, v]) => (

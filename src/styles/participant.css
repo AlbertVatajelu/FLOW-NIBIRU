@@ -1186,6 +1186,7 @@ h2.sheet-h {
 }
 .sheet,
 .vibe-sheet,
+.vibe-sheet,
 .xcard,
 .orrery,
 .model > div,
@@ -1353,3 +1354,19 @@ h2.sheet-h {
   }
 }
 /* @@P-REDUCE@@ */
+
+/* Foaia și mesajul stau peste hartă: sticlă, nu suprafața translucidă a cardurilor (fără backdrop-filter, opac). */
+.sheet,
+.vibe-sheet,
+.banner-msg {
+  background-color: var(--solid);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .sheet,
+  .vibe-sheet,
+  .banner-msg {
+    background-color: rgba(27, 15, 40, 0.86);
+    -webkit-backdrop-filter: var(--blur);
+    backdrop-filter: var(--blur);
+  }
+}

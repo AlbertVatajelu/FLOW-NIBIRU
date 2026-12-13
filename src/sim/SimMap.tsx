@@ -6,9 +6,12 @@ import { HELP, NODE, snap, type Pt } from '../../shared/paths';
 import { STATUS_LABEL, statusOf } from '../../shared/rules';
 import type { Status } from '../../shared/types';
 import { AREAS, CAT_LABEL, VENUES, type Cat } from '../../shared/world';
-import { createBaseMap, ll, runDots, type DotArea } from '../components/mapBase';
+import { createBaseMap, ll, runDots, type DotArea, type MapPad } from '../components/mapBase';
 
 export const PEOPLE_PER_DOT = 120;
+
+// Pe scenă (harta pe tot ecranul), stațiunea se încadrează între șinele de sticlă; sub 1100 px panourile stau sub hartă.
+const STAGE_PAD: MapPad = (w) => (w >= 1100 ? { tl: [392, 84], br: [432, 190] } : null);
 
 // Culorile standurilor pe categorii (diferite de cele din NibiruMap): partenerii nu sunt galbeni (galben = „Aglomerat”).
 export const CAT_COLOR: Record<Cat, string> = {
@@ -51,10 +54,11 @@ interface Props {
   route?: Pt[] | null;
   blind?: boolean;
   sos?: number | null;
+  stage?: boolean; // harta e fundalul ecranului, cu panouri peste ea
 }
 
 export function SimMap(props: Props) {
-  const { counts, statuses, venues, plain, onVenue, me, route, blind, sos } = props;
+  const { counts, statuses, venues, plain, onVenue, me, route, blind, sos, stage } = props;
   const el = useRef<HTMLDivElement>(null);
   const zones = useRef<L.Rectangle[]>([]);
   const stands = useRef<L.Layer[]>([]);
@@ -65,7 +69,7 @@ export function SimMap(props: Props) {
 
   // Montarea: zonele (dreptunghiuri invizibile care țin eticheta), standurile, punctele de ajutor, punctele de oameni.
   useEffect(() => {
-    const { map } = createBaseMap(el.current!);
+    const { map } = createBaseMap(el.current!, live.current.stage ? STAGE_PAD : undefined);
     zones.current = AREAS.map((a) => {
       const r = L.rectangle(L.latLngBounds(ll([a.x, a.y + a.h]), ll([a.x + a.w, a.y])), {
         stroke: false,
@@ -146,7 +150,7 @@ export function SimMap(props: Props) {
       zones.current[i].setTooltipContent(
         blind
           ? `<b>${a.short}</b>`
-          : `<b class="zl-${st}">${dens}%</b><span class="zl-more zl-${st}">${a.name} · ${STATUS_LABEL[st]}</span>`,
+          : `<b class="zl-${st}">${dens}%</b><span class="zl-more zl-${st}">${stage ? a.short : `${a.name} · ${STATUS_LABEL[st]}`}</span>`,
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,7 +195,7 @@ export function SimMap(props: Props) {
 
   return (
     <div className="map-wrap">
-      <div ref={el} className="map map-sim" aria-label="Harta NIBIRU redesenată, cu zonele, locurile și punctele simulării" />
+      <div ref={el} className={stage ? 'map map-stage' : 'map map-sim'} aria-label="Harta NIBIRU redesenată, cu zonele, locurile și punctele simulării" />
       <span className="map-note">SIMULARE</span>
     </div>
   );

@@ -20,13 +20,14 @@ export function StatusShape({ status, x, y, size = 4 }: { status: Status; x: num
   );
 }
 
-export function StatusChip({ status }: { status: Status }) {
+// `bare`: doar forma; cuvântul rămâne pentru cititoarele de ecran și la trecerea cu mouse-ul.
+export function StatusChip({ status, bare }: { status: Status; bare?: boolean }) {
   return (
-    <span className={`chip chip-${status}`}>
+    <span className={`chip chip-${status}`} title={bare ? STATUS_LABEL[status] : undefined}>
       <svg width="14" height="14" viewBox="-3 -3 6 6" aria-hidden="true">
         <StatusShape status={status} x={0} y={0} size={5} />
       </svg>
-      {STATUS_LABEL[status]}
+      {bare ? <span className="sr-only">{STATUS_LABEL[status]}</span> : STATUS_LABEL[status]}
     </span>
   );
 }

@@ -16,14 +16,25 @@
 
 :root {
   /* 11 §1.1 Culori. O culoare, un singur rol. */
-  --bg: #000;
-  --surface: #111;
-  --surface-2: #1c1c1c;
-  --sunken: #0a0a0a;
-  --line-strong: #6b6b6b;
+  /* Fundalul e mov-închis, luminat de culorile hărții oficiale NIBIRU; suprafețele sunt translucide (sticlă). */
+  --bg: #0b0612;
+  --surface: rgba(27, 15, 40, 0.74);
+  --surface-2: rgba(255, 255, 255, 0.07);
+  --sunken: rgba(8, 4, 14, 0.6);
+  --line-strong: #8c7f9d;
   --line: rgba(255, 255, 255, 0.14);
   --text: #fff;
-  --muted: #adadad;
+  --soft: #e6deef;
+  --muted: #c0b4d0;
+  --magenta: #e6379f; /* conturul stațiunii, lumina fundalului */
+  --mov: #8e2388;
+  --on-light: #150a1c; /* textul de pe roz și pe albastrul FLOW */
+  /* Sticla: doar pe bare, șine și foi fixe, care au harta în spate. --solid e rezerva fără backdrop-filter. */
+  --glass: rgba(27, 15, 40, 0.68);
+  --solid: #1b0f28;
+  --blur: blur(22px) saturate(150%);
+  --fields: radial-gradient(900px 620px at 8% -6%, rgba(230, 55, 159, 0.17), transparent 62%),
+    radial-gradient(1000px 760px at 104% 108%, rgba(142, 35, 136, 0.34), transparent 64%);
   --pink: #ffa0d1;
   --flow: #bce7ff;
   --purple: #c1a5fc;

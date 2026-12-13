@@ -36,7 +36,10 @@ export interface BaseMap {
   touched: () => boolean;
 }
 
-export function createBaseMap(el: HTMLElement): BaseMap {
+// Marginile lăsate libere pentru panourile care plutesc peste hartă, în px, după mărimea hărții (null = fără).
+export type MapPad = (w: number, h: number) => { tl: [number, number]; br: [number, number] } | null;
+
+export function createBaseMap(el: HTMLElement, pad?: MapPad): BaseMap {
   const map = L.map(el, {
     crs: L.CRS.Simple,
     minZoom: -3,
@@ -45,9 +48,14 @@ export function createBaseMap(el: HTMLElement): BaseMap {
     zoomDelta: 0.5,
     attributionControl: false,
     zoomControl: false,
-    maxBounds: CANVAS.pad(0.05),
+    // cu panouri peste hartă, stațiunea se centrează între ele: pânza are voie să iasă mai mult din cadru
+    maxBounds: CANVAS.pad(pad ? 0.6 : 0.05),
   });
-  map.fitBounds(VIEW, { animate: false });
+  const fit = () => {
+    const p = pad?.(el.clientWidth, el.clientHeight);
+    map.fitBounds(VIEW, { animate: false, ...(p && { paddingTopLeft: p.tl, paddingBottomRight: p.br }) });
+  };
+  fit();
 
   L.control.zoom({ position: 'bottomleft', zoomInTitle: 'Mărește', zoomOutTitle: 'Micșorează' }).addTo(map);
   // Mențiunea ODbL e obligatorie pe fiecare hartă.
@@ -66,7 +74,7 @@ export function createBaseMap(el: HTMLElement): BaseMap {
   for (const type of ['pointerdown', 'wheel', 'keydown']) el.addEventListener(type, touch);
   const resize = new ResizeObserver(() => {
     map.invalidateSize();
-    if (!touched) map.fitBounds(VIEW, { animate: false });
+    if (!touched) fit();
   });
   resize.observe(el);
   map.on('unload', () => resize.disconnect());

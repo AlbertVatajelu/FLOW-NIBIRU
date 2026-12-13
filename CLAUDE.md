@@ -33,6 +33,7 @@ FLOW: aglomerația în stațiunea NIBIRU. HUD (React + Vite), demo live pentru o
 - Publicarea pe Vercel doar la cerere; pașii, Redis `flow:live`, `OPS_KEY` și capcanele sunt în memoria „flow-vercel-publicare” (se citește înainte de orice publicare).
 - Nu se descarcă nimic și nu se adaugă dependențe fără acord. Tot cu acordul lui: cheia `ANTHROPIC_API_KEY` (o pune el în `.env`), browserul Remotion.
 - Fișierele cu secrete (`.env`, `.env.local`) nu se ating.
+- Skill-ul impeccable (design), hotărât pe 13 decembrie 2026: `PRODUCT.md`, mai târziu `DESIGN.md`, și folderul `.impeccable/` rămân în proiect, iar subagenții lui pornesc fără întrebare. Sunt singurele excepții de la regulile despre fișiere noi și subagenți. Hook-ul lui e local (`.claude/settings.local.json`).
 - Foldere din afara proiectului doar când sarcina o cere: arhiva `C:\Users\LOQ\Desktop\FLOW-arhiva\` (kitul, `NOTE-ISTORIC.md`, copiile vechi ale notelor în `instructiuni-originale/`) și proiectul video din memoria „flow-video-prezentare”.
 
 ## Comenzi

@@ -106,6 +106,12 @@ export function OpsDashboard() {
   return (
     <main className="o-app">
       <header className="o-header">
+        <div className="fx-seg" role="group" aria-label="Seara înregistrată sau demo-ul live">
+          <a href={`/ops${location.search}`}>Reluare</a>
+          <button type="button" aria-pressed="true">
+            Live
+          </button>
+        </div>
         <div>
           <h1 className="wordmark">FLOW · operator</h1>
           <p className="muted small">

@@ -1,14 +1,17 @@
 # FLOW: starea
 
-13 decembrie 2026. În producție: `6f9406f` („Găsește un prieten”). Local, necomisă: harta 3D/AR (FLOW Vision).
+13 decembrie 2026. În producție: `423c409` (harta 3D/AR, FLOW Vision). Comis, nepublicat: skill-ul impeccable (`5b819d1`). Necomise: interfața nouă (în lucru, vezi `TODO.md`), `PRODUCT.md`, `.impeccable/surfaces/` și notele.
 
 ## Producția
 
-- https://flow-nibiru.vercel.app, commitul `6f9406f`. Se schimbă doar la commit + push pe `main`, la cerere.
-- Verificat după publicare: `/`, `/p`, `/live`, `/api/sim` răspund 200; `/api/sim/run` are cele 4 zile; funcția dă 400 fără participant și 401 fără cheia de operator.
+- https://flow-nibiru.vercel.app, commitul `423c409`. Se schimbă doar la commit + push pe `main`, la cerere.
+- Verificat după publicare (13 decembrie):
+  - răspund 200: `/`, `/p`, `/live`, `/vision`, `/api/sim`, `/api/sim/run`, `/api/sim/mobility/1`, `/api/vision` (`idle`, fără alerte), `/flow-vision/*`;
+  - `/api/ops/vision` dă 401 fără cheie;
+  - `/vision?day=1` în browser: 3D-ul cu cifrele zilei, fără erori sau fișiere lipsă.
 - Neverificat pe Vercel: demo-ul live cu Redis (cere cheia de operator).
 
-## Harta 3D/AR: FLOW Vision (necomisă)
+## Harta 3D/AR: FLOW Vision
 
 - **Modulul colegului** (SebiJmk/flow-vision 0.10.0, three.js) e în `src/vision/`, iar resursele lui în `public/flow-vision/`. Modificările sunt marcate `// FLOW:`, ca să se poată reaplica pe o versiune nouă. Dependențe noi, cu acordul tău: three și @types/three 0.187.0, qrcode-generator 2.0.4.
 - **Comutatorul 2D / 3D / AR** (`src/components/MapSwitch.tsx`) e peste toate cele 6 hărți; 2D rămâne implicit.
@@ -27,8 +30,7 @@
   - în browser: Simulare (14 zone 2D = 3D, A/B, fluxurile); Operator în zilele 1 și 2 (estimarea, A în ziua fără FLOW); telefonul din HUD (tot ecranul, fără alertă); `/live` după Start (3D = `/api/vision`, la două momente); `/vision?day=1` și `?day=0&est=1`; `/p` la 375 px.
 - **Neverificat:**
   - AR pe un telefon real și performanța pe telefoane slabe;
-  - `npm run build` și `vercel-output` rulat (worker-ul AR);
-  - linkul din QR (pe localhost QR-ul nu dă adresă; `/vision` s-a deschis de mână);
+  - linkul din QR, scanat cu telefonul;
   - `/p` Info.
 
 ## O singură simulare
