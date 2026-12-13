@@ -154,7 +154,7 @@ export function OpsDashboard() {
               Încheie și vezi rezultatele
             </button>
           )}
-          <button className="btn btn-ghost" onClick={() => act('reset')}>
+          <button className="btn btn-ghost" onClick={() => (state.phase !== 'running' || confirm('Ștergi simularea în curs?')) && void act('reset')}>
             Reset
           </button>
           <button
@@ -206,8 +206,7 @@ export function OpsDashboard() {
             <table className="zones">
               <thead>
                 <tr>
-                  <th>Zonă</th>
-                  <th>Stare</th>
+                  <th>Zonă și stare</th>
                   <th className="num">Estimat</th>
                   <th className="num">Oameni</th>
                   <th className="num">Oameni/m²</th>
@@ -220,8 +219,9 @@ export function OpsDashboard() {
                   const z = state.zones.find((s) => s.id === def.id)!;
                   return (
                     <tr key={def.id}>
-                      <td>{def.name}</td>
                       <td>
+                        {def.name}
+                        <br />
                         <StatusChip status={z.status} />
                       </td>
                       <td className="num">{z.density}%</td>

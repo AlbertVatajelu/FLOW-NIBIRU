@@ -248,17 +248,6 @@
   flex-wrap: wrap;
   font-size: 15px;
 }
-.ph {
-  border: 1.5px dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  padding: 12px 14px;
-  font-size: 15px;
-  color: var(--muted);
-}
-.ph strong {
-  display: block;
-  color: var(--text);
-}
 .page-harta > .tabbar {
   position: relative;
   margin-top: 8px;
@@ -1045,22 +1034,6 @@ h2.sheet-h {
   background: #000;
   border: 2px solid var(--flow);
 }
-.journal {
-  display: flex;
-  flex-direction: column;
-}
-.journal li {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 4px 14px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.journal time {
-  font-weight: 700;
-  color: var(--flow);
-  font-size: 15px;
-}
 .model {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
@@ -1132,12 +1105,6 @@ h2.sheet-h {
   width: 10px;
   height: 2px;
   background: var(--flow);
-}
-.ph-photo {
-  aspect-ratio: 16 / 9;
-  display: grid;
-  place-content: center;
-  text-align: center;
 }
 .reasons {
   display: grid;

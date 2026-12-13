@@ -11,7 +11,7 @@ vi.mock('./daysim', async (importOriginal) => {
 });
 vi.mock('./ai', () => ({ enrich: vi.fn().mockRejectedValue(new Error('fără AI în test')) }));
 
-const { CAS, KEY, cloudApp, cloudStore, content, decode, encode } = await import('./liveCloud');
+const { CAS, KEY, LOCK, cloudApp, cloudStore, content, decode, encode } = await import('./liveCloud');
 const { STEP_MS, createState, publicView, replay, setVibe, start } = await import('./liveDay');
 type Redis = import('./liveCloud').Redis;
 type Doc = import('./liveCloud').Doc;
@@ -24,12 +24,16 @@ function fakeRedis() {
     await new Promise((r) => setTimeout(r, 0)); // cererile simultane se amestecă
     calls.push(String(cmd[0]));
     if (cmd[0] === 'GET') return data.get(String(cmd[1])) ?? null;
-    if (cmd[0] === 'EVAL' && cmd[1] === CAS && cmd[3] === KEY) {
+    if (cmd[0] === 'SET' && cmd[1] === LOCK) return data.has(LOCK) ? null : (data.set(LOCK, String(cmd[2])), 'OK');
+    if (cmd[0] === 'DEL' && cmd[1] === LOCK) return void data.delete(LOCK);
+    if (cmd[0] === 'EVAL' && cmd[1] === CAS && cmd[3] === KEY && cmd[4] === LOCK) {
+      if (data.has(LOCK) && data.get(LOCK) !== cmd[8]) return -1;
       const cur = data.get(KEY);
       const v = cur ? Number(/^(\d+)/.exec(cur)![1]) : 0;
-      if (v !== Number(cmd[4])) return 0;
-      data.set(KEY, String(cmd[5]));
-      ttl.set(KEY, Number(cmd[6]));
+      if (v !== Number(cmd[5])) return 0;
+      data.set(KEY, String(cmd[6]));
+      ttl.set(KEY, Number(cmd[7]));
+      data.delete(LOCK);
       return 1;
     }
     throw new Error(`comandă neașteptată: ${cmd[0]}`);
@@ -85,6 +89,21 @@ describe('demo-ul live: starea în Redis', () => {
     const vibes = await store.run((s) => pids.map((p) => s.participants[p]?.vibe));
     expect(vibes).toEqual(pids.map((_, i) => (i % 2 ? 'relax' : 'pop')));
   });
+
+  it('un val de telefoane nu oprește ceasul: pasul trece, nimeni nu se pierde, prioritatea se eliberează', async () => {
+    const { redis, data } = fakeRedis();
+    let t = 1_000_000;
+    const ops = cloudStore(redis, () => t);
+    const phones = cloudStore(redis, () => t);
+    const pids = Array.from({ length: 60 }, (_, i) => `pid-val-${i}`);
+    const wave = (w: number) => pids.map((p) => phones.run((s) => publicView(s, `${p}-${w}`)));
+    await Promise.all([ops.run((s, engine) => start(s, 0, 60, engine), true, true), ...wave(0)]);
+    t += STEP_MS;
+    const [step] = await Promise.all([ops.run((s) => s.step, true), ...wave(1)]);
+    expect(step).toBe(61);
+    expect(await ops.run((s) => Object.keys(s.participants).length)).toBe(120);
+    expect(data.has(LOCK)).toBe(false);
+  }, 15_000);
 
   it('motorul din memorie și cel refăcut din jurnal dau aceeași stare', async () => {
     const steps = async (instances: ReturnType<typeof cloudStore>[]) => {

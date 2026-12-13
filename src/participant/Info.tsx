@@ -117,18 +117,6 @@ export function Info({
         <p>
           Prin stațiune, drumurile din aplicație merg pe aleile reale, socotite la aproximativ 75 de metri pe minut.
         </p>
-        <p className="ph">
-          <strong>De completat cu organizatorii</strong>
-          Orarul porților, regulile de acces, brățara și punctele de top-up, pe unde se iese după concert.
-        </p>
-      </section>
-
-      <section className="card">
-        <h2>Contact organizator</h2>
-        <p className="ph">
-          <strong>De completat cu organizatorii</strong>
-          Telefon, e-mail, obiecte pierdute.
-        </p>
       </section>
 
       <section className="card">
