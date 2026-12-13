@@ -53,15 +53,6 @@ export const CHAPTERS: Chapter[] = [
       'Unele scene pierd public la vârf: cei care aleg o zonă liberă nu mai stau la concert. Raportăm cifrele așa cum ies.',
     ],
   },
-  {
-    title: 'Ce urmează',
-    facts: [
-      'De cerut organizatorilor: intrările pe oră la porți, capacitatea autorizată a zonelor și a porților de ieșire.',
-      'Biletele vândute pe concert și plățile cashless, agregate pe stand.',
-      'Cum pleacă oamenii spre parcări și autobuz.',
-      'Permisiunea scrisă pentru nume și hartă.',
-    ],
-  },
 ];
 
 export const REASONS: { title: string; text: string }[] = [
