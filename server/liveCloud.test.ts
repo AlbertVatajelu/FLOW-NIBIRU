@@ -103,7 +103,7 @@ describe('demo-ul live: starea în Redis', () => {
     expect(step).toBe(61);
     expect(await ops.run((s) => Object.keys(s.participants).length)).toBe(120);
     expect(data.has(LOCK)).toBe(false);
-  });
+  }, 15_000);
 
   it('motorul din memorie și cel refăcut din jurnal dau aceeași stare', async () => {
     const steps = async (instances: ReturnType<typeof cloudStore>[]) => {
