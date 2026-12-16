@@ -37,4 +37,5 @@ React și Vite în față, Express pe Vercel în spate, starea demo-ului live î
 
 Harta: © OpenStreetMap contributors, ODbL 1.0. Programul și locurile: informații publice ale evenimentelor. Biblioteci: vezi `package.json`.
 
-Built by team Backstage Agents at HACKSTAGE 2026; original repo: raresdumitru05-bit/flow-nibiru
+Built by team Backstage Agents at HACKSTAGE 2026; 
+original repo: [raresdumitru05-bit/flow-nibiru](https://github.com/raresdumitru05-bit/flow-nibiru)
